@@ -1,13 +1,13 @@
 name: basalt-status
 label: Basalt Status
 kind: standalone
-version: "0.1.0"
+version: "0.2.0"
 manifest_version: 2
 requires_hermes: ">=0.23.6"
 description: >-
-  Statusbar chip that names why the local Basalt engine is slow during a
-  wait: slot contention, conversation-cache restore, prompt reading, or
-  model wake. Observation only; every path fails open.
+  Persistent statusbar chip: Basalt slot readiness at all times, plus the
+  cause of a slow wait (slot contention, conversation-cache restore, prompt
+  reading, model wake). Observation only; every path fails open.
 author: Harrison Deng
 provides_tools: []
 provides_hooks:
