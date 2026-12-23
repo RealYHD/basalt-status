@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-23
+
+### Changed
+
+- Chip wording: `3/3 slots ready` → `3/3 local slots ready` (the queued tail
+  follows: `2/3 local slots ready · 1 queued`).
+
 ## [0.2.0] - 2026-12-23
 
 ### Changed
@@ -58,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queue numbers are server-wide (documented heuristic); per-request
   attribution is planned for a later release.
 
-[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/RealYHD/basalt-status/releases/tag/v0.2.1
 [0.2.0]: https://github.com/RealYHD/basalt-status/releases/tag/v0.2.0
 [0.1.0]: https://github.com/RealYHD/basalt-status/releases/tag/v0.1.0
