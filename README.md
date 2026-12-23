@@ -1,8 +1,10 @@
 # Basalt Status
 
-A Hermes desktop plugin that names **why** your local [Basalt](https://basaltllm.com)
-inference engine is slow while you wait for the first token — instead of a generic
-spinner followed by a sixty-second "waiting on the first stream chunk" notice.
+A Hermes desktop plugin that keeps a **persistent** statusbar readout of your
+local [Basalt](https://basaltllm.com) inference engine: by default it shows how
+many slots are ready, and while your call waits past a 2 s threshold it also
+names **why** the engine is slow — instead of a generic spinner followed by a
+sixty-second "waiting on the first stream chunk" notice.
 
 When a turn stalls before the first token, one of four things is usually true, and
 each deserves a different message:
@@ -14,10 +16,12 @@ each deserves a different message:
 | `reading` | A slot is cold-reading the prompt (prefill) | provider is reading transcript |
 | `waking` | The model is loading (sleep / auto-load) | waking model |
 
-If the wait is short (warm cache, ~1 s TTFT) the chip never appears — nothing is
-shown until the wait passes a 2 s threshold. The chip is observation only: with the
-plugin disabled, the agent behaves exactly as before, and every code path fails
-open.
+The chip itself is always visible: it shows slot readiness (`2/3 slots ready ·
+1 queued`) at all times, and the cause message joins it only while your call is
+actually waiting past a 2 s threshold (`provider is currently busy · 4s · 2/3
+slots ready`). A warm-cache hit (~1 s TTFT) never triggers a cause message. The
+chip is observation only: with the plugin disabled, the agent behaves exactly as
+before, and every code path fails open.
 
 ## How it works
 
@@ -25,31 +29,30 @@ Two halves ship in one repository and are linked by the plugin id `basalt-status
 
 ```
 [Gargantua — gateway process]                       [Desktop app]
- pre_api_request / post_api_request /               host.state.busy, focusedSessionId
+ pre_api_request / post_api_request /               focusedSessionId
  api_request_error hooks                              │
-   → filesystem registry of in-flight calls          │ poll ~1 s while busy
+   → filesystem registry of in-flight calls          │ poll ~1 s, always
      ($HERMES_HOME/plugin-data/basalt-status/)       │
             │                                        ▼
- dashboard backend (plugin_api.py)  ◄── REST ──  statusbar chip
-   GET /api/plugins/basalt-status/wait-state        "provider is currently busy · 4s"
-   GET /api/plugins/basalt-status/engine             + detail tooltip
+ dashboard backend (plugin_api.py)  ◄── REST ──  statusbar chip (persistent)
+   GET /api/plugins/basalt-status/wait-state        "2/3 slots ready · 1 queued"
+   GET /api/plugins/basalt-status/engine             or cause · time · slots
             │
             ▼
  Basalt: /status + /v1/status + /slots (3 cheap localhost GETs,
- de-duplicated by a short TTL cache; skipped entirely when no
- call is in flight)
+ de-duplicated by a short TTL cache across tabs)
 ```
 
 - The **agent-side hooks** bracket every provider call with its session id. They
   only stamp a small JSON registry; the dispatcher runs them on a timeout-bounded
   worker, so they can never stall a turn.
-- The **dashboard backend** is a stateless classifier proxy. On each poll it
-  reads the registry, and — only when the asked session actually has a call in
-  flight — fetches Basalt's three status endpoints and classifies the engine
-  state. Idle polling costs Basalt nothing.
-- The **desktop half** is a dumb renderer: it polls while the focused turn is
-  busy and draws whatever the backend says. It never touches the transcript,
-  never edits Hermes source, and hides itself on any error.
+- The **dashboard backend** is a stateless classifier proxy. Every poll reads
+  the registry and Basalt's three status endpoints (de-duplicated by a short
+  TTL cache), and answers with slot readiness always, plus the in-flight state
+  of the asked session.
+- The **desktop half** is a dumb renderer: it polls once per second, always,
+  and draws whatever the backend says. It never touches the transcript, never
+  edits Hermes source, and hides itself on any error.
 
 ### Classification signals
 
@@ -91,6 +94,11 @@ directory is the desktop half.
   match the plugin id). Then run "Reload desktop plugins" from the app's ⌘K
   menu, or restart the app. `hermes doctor` prints the active home if unsure.
 
+Whichever machine the app runs on, check **Settings → Plugins** after
+installing: the desktop half has a per-device enable toggle there, separate
+from the gateway's `plugins.enabled`. A plugin that is enabled on the gateway
+but toggled off in the app stays invisible in the UI.
+
 The desktop half reaches the backend through `ctx.rest`, which is scoped to
 `/api/plugins/basalt-status/` by construction — no URLs to configure.
 
@@ -111,7 +119,7 @@ constants in `desktop/plugin.js`.
 
 | Route | Returns |
 |-------|---------|
-| `GET /api/plugins/basalt-status/wait-state?session_id=…` | `{in_flight, cause, elapsed_ms, detail, errors}` for one session |
+| `GET /api/plugins/basalt-status/wait-state?session_id=…` | `{in_flight, cause, elapsed_ms, detail, errors}` for one session — `detail` always carries engine status, including `slots_total` / `slots_busy` / `slots_ready` |
 | `GET /api/plugins/basalt-status/engine` | The raw classified engine snapshot, for debugging |
 
 ## Caveats
