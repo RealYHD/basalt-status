@@ -19,7 +19,8 @@ Design notes
   amount of logic shared with ``runtime.py`` (the registry path) is
   deliberately duplicated rather than imported.
 * Stateless: three cheap localhost GETs per poll, de-duplicated by a short
-  TTL cache, and skipped entirely when no call is in flight.
+  TTL cache. The chip is persistent, so the engine answers slot readiness on
+  every poll — even when no call is in flight.
 * Engine-level attribution is a documented heuristic: Basalt's queue numbers
   are server-wide and its status endpoints describe the most recent request,
   not yours. A queue observed while your call waits is reported as contention
@@ -230,6 +231,8 @@ def classify(engine: dict, *, show_waking: bool = True) -> dict:
         if _num(row.get("generated")) > 0 or _num(row.get("tok_s")) > 0
     ]
 
+    slots_total = len(rows) or int(_num(conc.get("serving")))
+    slots_busy = len(processing) if rows else int(_num(conc.get("running")))
     detail: dict[str, Any] = {
         "queued": queued,
         "serving": int(_num(conc.get("serving"))),
@@ -239,6 +242,9 @@ def classify(engine: dict, *, show_waking: bool = True) -> dict:
         "loading": loading,
         "asleep": bool(v1.get("asleep")),
         "engine_in_flight": int(_num(activity.get("in_flight"))),
+        "slots_total": slots_total,
+        "slots_busy": slots_busy,
+        "slots_ready": max(0, slots_total - slots_busy),
         "reading_slots": len(reading),
         "generating_slots": len(generating),
         "model": v1.get("model") or status.get("model"),
@@ -266,22 +272,27 @@ def classify(engine: dict, *, show_waking: bool = True) -> dict:
 # --------------------------------------------------------------------------
 
 def _wait_state(session_id: str) -> dict:
-    """Full answer for one session: in-flight stamp + engine classification."""
-    idle = {"in_flight": False, "cause": None, "elapsed_ms": None, "detail": {}, "errors": []}
+    """Full answer for one session: engine status always, in-flight stamp when present.
+
+    The chip is persistent, so every poll answers with slot readiness even when
+    no call is in flight; ``in_flight``/``elapsed_ms`` gate the cause message.
+    """
     entry = _inflight_for(session_id)
-    if entry is None:
-        return idle
-    call_base = _norm_base(entry.get("base_url") or "")
-    engine_base = _norm_base(resolve_base_url())
-    if call_base and engine_base and call_base != engine_base:
-        # The call went to a different provider; this chip is not about it.
-        return idle
     cfg = _config()
     base_url = resolve_base_url()
     snapshot = fetch_engine(base_url, ttl_ms=int(_num(cfg.get("cache_ttl_ms"), 300)))
     result = classify(snapshot, show_waking=_as_bool(cfg.get("show_waking"), True))
-    result["in_flight"] = True
-    result["elapsed_ms"] = max(0, int((time.time() - _num(entry.get("started_at"))) * 1000))
+    in_flight = False
+    if entry is not None:
+        # Only stamp calls that actually went to the configured Basalt engine.
+        call_base = _norm_base(entry.get("base_url") or "")
+        engine_base = _norm_base(base_url)
+        if not call_base or not engine_base or call_base == engine_base:
+            in_flight = True
+    result["in_flight"] = in_flight
+    result["elapsed_ms"] = (
+        max(0, int((time.time() - _num(entry.get("started_at"))) * 1000)) if in_flight else None
+    )
     result["session_id"] = session_id
     return result
 
