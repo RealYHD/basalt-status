@@ -1,0 +1,29 @@
+name: basalt-status
+label: Basalt Status
+kind: standalone
+version: "0.1.0"
+manifest_version: 2
+requires_hermes: ">=0.23.6"
+description: >-
+  Statusbar chip that names why the local Basalt engine is slow during a
+  wait: slot contention, conversation-cache restore, prompt reading, or
+  model wake. Observation only; every path fails open.
+author: Harrison Deng
+provides_tools: []
+provides_hooks:
+  - pre_api_request
+  - post_api_request
+  - api_request_error
+config_schema:
+  base_url:
+    type: string
+    default: "http://127.0.0.1:11434"
+    description: Basalt server base URL (a trailing /v1 is tolerated).
+  show_waking:
+    type: boolean
+    default: true
+    description: Report a loading/asleep model as a cause ("waking model").
+  cache_ttl_ms:
+    type: integer
+    default: 300
+    description: De-duplication window for Basalt status fetches, in milliseconds.
