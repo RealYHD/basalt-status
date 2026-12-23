@@ -2,9 +2,9 @@
 
 A Hermes desktop plugin that keeps a **persistent** statusbar readout of your
 local [Basalt](https://basaltllm.com) inference engine: by default it shows how
-many slots are ready, and while your call waits past a 2 s threshold it also
-names **why** the engine is slow — instead of a generic spinner followed by a
-sixty-second "waiting on the first stream chunk" notice.
+many local slots are ready, and while your call waits past a 2 s threshold it
+also names **why** the engine is slow — instead of a generic spinner followed
+by a sixty-second "waiting on the first stream chunk" notice.
 
 When a turn stalls before the first token, one of four things is usually true, and
 each deserves a different message:
@@ -16,12 +16,12 @@ each deserves a different message:
 | `reading` | A slot is cold-reading the prompt (prefill) | provider is reading transcript |
 | `waking` | The model is loading (sleep / auto-load) | waking model |
 
-The chip itself is always visible: it shows slot readiness (`2/3 slots ready ·
-1 queued`) at all times, and the cause message joins it only while your call is
-actually waiting past a 2 s threshold (`provider is currently busy · 4s · 2/3
-slots ready`). A warm-cache hit (~1 s TTFT) never triggers a cause message. The
-chip is observation only: with the plugin disabled, the agent behaves exactly as
-before, and every code path fails open.
+The chip itself is always visible: it shows slot readiness (`2/3 local slots
+ready · 1 queued`) at all times, and the cause message joins it only while your
+call is actually waiting past a 2 s threshold (`provider is currently busy · 4s
+· 2/3 local slots ready`). A warm-cache hit (~1 s TTFT) never triggers a cause
+message. The chip is observation only: with the plugin disabled, the agent
+behaves exactly as before, and every code path fails open.
 
 ## How it works
 
@@ -35,7 +35,7 @@ Two halves ship in one repository and are linked by the plugin id `basalt-status
      ($HERMES_HOME/plugin-data/basalt-status/)       │
             │                                        ▼
  dashboard backend (plugin_api.py)  ◄── REST ──  statusbar chip (persistent)
-   GET /api/plugins/basalt-status/wait-state        "2/3 slots ready · 1 queued"
+   GET /api/plugins/basalt-status/wait-state        "2/3 local slots ready · 1 queued"
    GET /api/plugins/basalt-status/engine             or cause · time · slots
             │
             ▼
