@@ -2,10 +2,11 @@
  * Basalt Status — desktop half (statusbar chip).
  *
  * Persistent chip: by default it shows the local Basalt engine's slot
- * readiness (e.g. `2/3 slots ready · 1 queued`); while your call is actually
- * waiting past the show-after threshold it also names *why* the engine is
- * slow — slot contention, conversation-cache restore, prompt reading, or
- * model wake (e.g. `provider is currently busy · 4s · 2/3 slots ready`).
+ * readiness (e.g. `2/3 local slots ready · 1 queued`); while your call is
+ * actually waiting past the show-after threshold it also names *why* the
+ * engine is slow — slot contention, conversation-cache restore, prompt
+ * reading, or model wake (e.g. `provider is currently busy · 4s · 2/3 local
+ * slots ready`).
  *
  * Polls the plugin's gateway backend (ctx.rest → /api/plugins/basalt-status/)
  * once per second; the backend de-duplicates its Basalt reads with a short
@@ -94,8 +95,8 @@ export default {
         reading: 'provider is reading transcript',
         waking: 'waking model',
         seconds: (n) => `${n}s`,
-        slotsReady: ({ ready, total }) => `${ready}/${total} slots ready`,
-        slotsQueued: ({ ready, total, queued }) => `${ready}/${total} slots ready · ${queued} queued`,
+        slotsReady: ({ ready, total }) => `${ready}/${total} local slots ready`,
+        slotsQueued: ({ ready, total, queued }) => `${ready}/${total} local slots ready · ${queued} queued`,
         unreachable: 'basalt unreachable',
         unreachableTip: 'The Basalt Status backend could not read the engine.',
         tooltip: (d) => {
