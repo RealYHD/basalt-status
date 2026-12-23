@@ -152,6 +152,25 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(detail["running"], 1)
         self.assertEqual(detail["model"], "qwen4-35b-a3b")
 
+    def test_slot_readiness_counts_processing_slots(self):
+        rows = [
+            processing_slot(),
+            processing_slot(generated=5, tok_s=10.0),
+            processing_slot(is_processing=False),
+        ]
+        result = self.api.classify(engine(slots=rows, v1={"concurrency": {"serving": 3}}))
+        detail = result["detail"]
+        self.assertEqual(detail["slots_total"], 3)
+        self.assertEqual(detail["slots_busy"], 2)
+        self.assertEqual(detail["slots_ready"], 1)
+
+    def test_slot_readiness_falls_back_to_concurrency_without_rows(self):
+        result = self.api.classify(engine(v1={"concurrency": {"serving": 3, "running": 1}}))
+        detail = result["detail"]
+        self.assertEqual(detail["slots_total"], 3)
+        self.assertEqual(detail["slots_busy"], 1)
+        self.assertEqual(detail["slots_ready"], 2)
+
 
 class NormBaseTests(unittest.TestCase):
     @classmethod
@@ -255,13 +274,23 @@ class WaitStateTests(unittest.TestCase):
             encoding="utf-8",
         )
 
-    def test_no_call_in_flight_skips_basalt(self):
+    def test_idle_call_still_returns_engine_status(self):
+        # The chip is persistent: every poll answers with slot readiness even
+        # when no call is in flight.
         calls = []
-        self.api.fetch_engine = lambda *a, **k: calls.append(1) or {}
+
+        def fake_fetch(base_url, ttl_ms=300):
+            calls.append(base_url)
+            return engine(slots=[processing_slot(is_processing=False) for _ in range(3)])
+
+        self.api.fetch_engine = fake_fetch
         result = self.api._wait_state("idle-session")
+        self.assertEqual(calls, ["http://127.0.0.1:11434"])
         self.assertFalse(result["in_flight"])
         self.assertIsNone(result["cause"])
-        self.assertEqual(calls, [])
+        self.assertIsNone(result["elapsed_ms"])
+        self.assertEqual(result["detail"]["slots_total"], 3)
+        self.assertEqual(result["detail"]["slots_ready"], 3)
 
     def test_in_flight_call_is_classified(self):
         self._stamp()
@@ -278,14 +307,17 @@ class WaitStateTests(unittest.TestCase):
         self.assertGreaterEqual(result["elapsed_ms"], 5000)
         self.assertEqual(fetched, ["http://127.0.0.1:11434"])
 
-    def test_call_to_foreign_provider_is_ignored(self):
+    def test_foreign_provider_call_is_not_in_flight(self):
         self._stamp(base_url="https://api.example.com/v1")
-        self.api.fetch_engine = lambda *a, **k: (_ for _ in ()).throw(
-            AssertionError("must not fetch Basalt for a foreign call")
+        self.api.fetch_engine = lambda base_url, ttl_ms=300: engine(
+            slots=[processing_slot() for _ in range(2)],
+            v1={"concurrency": {"serving": 2}},
         )
         result = self.api._wait_state("s1")
         self.assertFalse(result["in_flight"])
-        self.assertIsNone(result["cause"])
+        self.assertIsNone(result["elapsed_ms"])
+        # Engine status still answers — the slot line is session-independent.
+        self.assertEqual(result["detail"]["slots_total"], 2)
 
     def test_entry_without_base_url_is_trusted(self):
         self._stamp(base_url="")
