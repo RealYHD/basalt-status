@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
+### Changed
+
+- The statusbar chip is now **persistent**: it always shows Basalt slot
+  readiness (`2/3 slots ready · 1 queued`) instead of appearing only during
+  waits, so it no longer pops in and out abruptly.
+- The wait-cause message joins the slot line while the asked session's call
+  is actually waiting past the 2 s threshold
+  (`provider is currently busy · 4s · 2/3 slots ready`).
+- `GET /wait-state` always answers with engine status; `detail` gains
+  `slots_total`, `slots_busy` and `slots_ready` (from `/slots` processing
+  rows, falling back to `/v1/status.concurrency`). `in_flight` and
+  `elapsed_ms` gate the cause message.
+
+### Added
+
+- `basalt unreachable` chip state when the engine cannot be read.
+- README: Settings → Plugins toggle note — the desktop half has a per-device
+  enable toggle separate from the gateway's `plugins.enabled`.
+
 ## [0.1.0] - 2026-12-23
 
 ### Added
@@ -37,5 +58,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queue numbers are server-wide (documented heuristic); per-request
   attribution is planned for a later release.
 
-[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/RealYHD/basalt-status/releases/tag/v0.2.0
 [0.1.0]: https://github.com/RealYHD/basalt-status/releases/tag/v0.1.0
