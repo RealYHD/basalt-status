@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Node / desktop tooling
+node_modules/
+
+# Plugin runtime data (in-flight registry lives here at runtime)
+plugin-data/
+
+# OS
+.DS_Store

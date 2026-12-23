@@ -1,0 +1,158 @@
+# Basalt Status
+
+A Hermes desktop plugin that names **why** your local [Basalt](https://basaltllm.com)
+inference engine is slow while you wait for the first token — instead of a generic
+spinner followed by a sixty-second "waiting on the first stream chunk" notice.
+
+When a turn stalls before the first token, one of four things is usually true, and
+each deserves a different message:
+
+| Cause | What Basalt is doing | Chip message |
+|-------|----------------------|--------------|
+| `queued` | Requests are waiting for a free slot | provider is currently busy |
+| `restoring` | A slot is reloading cached conversation KV | restoring conversation |
+| `reading` | A slot is cold-reading the prompt (prefill) | provider is reading transcript |
+| `waking` | The model is loading (sleep / auto-load) | waking model |
+
+If the wait is short (warm cache, ~1 s TTFT) the chip never appears — nothing is
+shown until the wait passes a 2 s threshold. The chip is observation only: with the
+plugin disabled, the agent behaves exactly as before, and every code path fails
+open.
+
+## How it works
+
+Two halves ship in one repository and are linked by the plugin id `basalt-status`.
+
+```
+[Gargantua — gateway process]                       [Desktop app]
+ pre_api_request / post_api_request /               host.state.busy, focusedSessionId
+ api_request_error hooks                              │
+   → filesystem registry of in-flight calls          │ poll ~1 s while busy
+     ($HERMES_HOME/plugin-data/basalt-status/)       │
+            │                                        ▼
+ dashboard backend (plugin_api.py)  ◄── REST ──  statusbar chip
+   GET /api/plugins/basalt-status/wait-state        "provider is currently busy · 4s"
+   GET /api/plugins/basalt-status/engine             + detail tooltip
+            │
+            ▼
+ Basalt: /status + /v1/status + /slots (3 cheap localhost GETs,
+ de-duplicated by a short TTL cache; skipped entirely when no
+ call is in flight)
+```
+
+- The **agent-side hooks** bracket every provider call with its session id. They
+  only stamp a small JSON registry; the dispatcher runs them on a timeout-bounded
+  worker, so they can never stall a turn.
+- The **dashboard backend** is a stateless classifier proxy. On each poll it
+  reads the registry, and — only when the asked session actually has a call in
+  flight — fetches Basalt's three status endpoints and classifies the engine
+  state. Idle polling costs Basalt nothing.
+- The **desktop half** is a dumb renderer: it polls while the focused turn is
+  busy and draws whatever the backend says. It never touches the transcript,
+  never edits Hermes source, and hides itself on any error.
+
+### Classification signals
+
+| Cause | Engine signals used |
+|-------|---------------------|
+| `waking` | `/v1/status.loading`, or `asleep` + `auto_load` |
+| `queued` | `/status.queued`, `/v1/status.concurrency.queued` |
+| `restoring` | A processing slot with `generated == 0` and `tok_s == 0` (reading) whose per-slot `hit.vram/peer/cpu` ratio ≥ 0.25, or `reused > 0`, or a conversation-cache disk read (`pass_counts.file_reads > 0`) |
+| `reading` | Same reading slot with no cache involvement; `detail.prefill_ratio` reports `prefill_done / prompt_tokens` |
+| none | Every slot generating (first token is flowing), or the engine idle |
+
+## Install
+
+The repository root **is** the plugin directory.
+
+### Gateway side (where Hermes runs)
+
+```sh
+hermes plugins install RealYHD/basalt-status
+hermes plugins enable basalt-status
+```
+
+Or manually: copy the repository (excluding `.git` and `tests`) to
+`~/.hermes/plugins/basalt-status/`, then add `basalt-status` to `plugins.enabled`
+in `~/.hermes/config.yaml` (or run `hermes plugins enable basalt-status`).
+
+The Python backend is only imported once the plugin is in `plugins.enabled`.
+
+### Desktop side (where the Hermes desktop app runs)
+
+The plugin ships as a *unified package*: `desktop/plugin.js` inside the plugin
+directory is the desktop half.
+
+- **Same machine** (desktop app reads the same Hermes home as the gateway):
+  nothing extra — install the plugin as above.
+- **Split machine** (e.g. desktop app on Windows, gateway on a server): copy
+  `desktop/plugin.js` to the desktop app's Hermes home:
+  `<hermes home>/desktop-plugins/basalt-status/plugin.js` (the folder name must
+  match the plugin id). Then run "Reload desktop plugins" from the app's ⌘K
+  menu, or restart the app. `hermes doctor` prints the active home if unsure.
+
+The desktop half reaches the backend through `ctx.rest`, which is scoped to
+`/api/plugins/basalt-status/` by construction — no URLs to configure.
+
+## Configuration
+
+Under `plugins.entries.basalt-status.settings` in `config.yaml`:
+
+| Key | Type | Default | Meaning |
+|-----|------|---------|---------|
+| `base_url` | string | `http://127.0.0.1:11434` | Basalt server base URL (a trailing `/v1` is tolerated) |
+| `show_waking` | boolean | `true` | Report a loading/asleep model as a cause |
+| `cache_ttl_ms` | integer | `300` | De-duplication window for Basalt status fetches |
+
+The chip's show-after threshold (2000 ms) and poll interval (1000 ms) are
+constants in `desktop/plugin.js`.
+
+## Endpoints
+
+| Route | Returns |
+|-------|---------|
+| `GET /api/plugins/basalt-status/wait-state?session_id=…` | `{in_flight, cause, elapsed_ms, detail, errors}` for one session |
+| `GET /api/plugins/basalt-status/engine` | The raw classified engine snapshot, for debugging |
+
+## Caveats
+
+- **Engine-level attribution.** Basalt's queue numbers are server-wide and its
+  status endpoints describe the most recent request, not yours. If another
+  client shares the engine (e.g. a memory service querying Basalt directly), a
+  queue observed during your wait is still reported as contention — the engine
+  *is* saturated, which is why you are waiting. Per-request attribution is the
+  first roadmap item below.
+- **Cache signals are ratios, not per-request counters.** The `restoring`
+  threshold (hit ratio ≥ 0.25) is a judgment call, tunable in one place.
+- **Cross-machine desktop.** The desktop app polls the gateway it is connected
+  to; verify the chip appears when the app connects to a remote gateway. If it
+  does not, check that the plugin is enabled on the gateway side and that the
+  desktop half was reloaded.
+- Basalt releases roughly weekly with breaking flag changes; this plugin reads
+  only stable status endpoints (`/status`, `/v1/status`, `/slots`, `/health`).
+
+## Roadmap
+
+1. Per-request attribution: inject Basalt's native `session_id` into provider
+   calls via `llm_request` middleware so queue/cache signals map to one request.
+2. Prefill progress percentage in the chip (from per-slot `prefill_done`).
+3. Surface the same classification in the TUI.
+
+## Development
+
+```sh
+python -m unittest discover -s tests -v   # stdlib unittest, no network needed
+```
+
+The backend module is loaded by the dashboard host as a standalone file, so it
+stays self-contained (stdlib + FastAPI, which the host provides). Tests load it
+the same way. The desktop half is plain ESM loaded uncompiled; syntax-check it
+with `node --check` after copying to a `.mjs` file.
+
+See [WORKFLOW.md](WORKFLOW.md) for the git flow branching model, commit
+conventions, and release checklist.
+
+## Author and license
+
+Created by Harrison Deng, with Murphy Gargantua as co-author.
+Released under the MIT License — see [LICENSE](LICENSE).
