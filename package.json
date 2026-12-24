@@ -4,6 +4,7 @@
   "description": "Release tooling only (semantic-release). The plugin itself is Python + ESM; this file exists solely to pin release dependencies.",
   "devDependencies": {
     "semantic-release": "25.0.9",
-    "@semantic-release/exec": "7.1.0"
+    "@semantic-release/exec": "7.1.0",
+    "@semantic-release/git": "11.0.1"
   }
 }
