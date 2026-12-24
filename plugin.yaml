@@ -14,6 +14,8 @@ provides_hooks:
   - pre_api_request
   - post_api_request
   - api_request_error
+provides_middleware:
+  - llm_request
 config_schema:
   base_url:
     type: string
@@ -27,3 +29,10 @@ config_schema:
     type: integer
     default: 300
     description: De-duplication window for Basalt status fetches, in milliseconds.
+  inject_session_id:
+    type: boolean
+    default: true
+    description: >-
+      Stamp Basalt's native session header (x-session-id) on provably-Basalt
+      calls so each conversation keeps its own slot (warm K/V) and waits are
+      attributable to the asking session instead of engine-wide signals.
