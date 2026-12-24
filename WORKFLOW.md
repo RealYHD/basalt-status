@@ -70,9 +70,10 @@ in CI.
 1. Land feature work on `develop` (CI runs the tests).
 2. Merge `develop` into `master`.
 3. CI: the `test` job runs, then the `release` job — semantic-release
-   computes the version, syncs the version files, tags `vX.Y.Z`, and
-   publishes the GitHub release. If nothing releasable landed, it exits
-   without releasing (docs-only merges are normal here).
+   computes the version, syncs the version files, commits them as
+   `chore(release): vX.Y.Z [skip ci]`, tags `vX.Y.Z`, and publishes the
+   GitHub release. If nothing releasable landed, it exits without
+   releasing (docs-only merges are normal here).
 4. Back-merge `master` into `develop`.
 5. Curate `CHANGELOG.md` as a `docs:` commit on `master`; back-merge.
 6. Deploy locally (manual): tar the released tree into
