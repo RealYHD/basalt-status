@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
+### Changed
+
+- **The chip is now a per-slot engine monitor.** It always shows the live
+  state of every Basalt slot (`idle · prefilling · idle`, plus `· 1 queued`
+  when requests wait), with per-slot detail in the tooltip (state, tok/s,
+  generated / max tokens or prefill progress, context usage) plus queue depth
+  and model. `waking model` and `basalt unreachable` remain as engine-state
+  fallbacks.
+- New `GET /state` route. `GET /wait-state` becomes a deprecated alias
+  (same payload) so chip builds before v0.4.0 degrade to the plain readiness
+  line instead of vanishing.
+
+### Removed
+
+- **Per-session attribution and wait-cause messages.** Basalt does not
+  expose the session↔slot binding (no owner field on `/slots` rows, no
+  introspection endpoint, nothing in response headers or metrics), so
+  attribution had to be inferred — and inference was wrong enough to matter
+  (the "reading transcript while I wasn't waiting" class). Gone: cause
+  classification, the learned session→slot map (`slotmap.json`), the
+  in-flight stamp hooks and registry, the 2 s show-after threshold, and the
+  `in_flight` / `cause` / `elapsed_ms` / `attributed` / `slot` response
+  fields.
+- The agent-side hooks (`pre_api_request`, `post_api_request`,
+  `api_request_error`) are no longer registered. The plugin's only
+  agent-side behavior is now the `llm_request` session-affinity middleware,
+  kept for warm K/V — request routing, not display.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added
@@ -102,7 +132,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queue numbers are server-wide (documented heuristic); per-request
   attribution is planned for a later release.
 
-[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/RealYHD/basalt-status/releases/tag/v0.4.0
 [0.3.0]: https://github.com/RealYHD/basalt-status/releases/tag/v0.3.0
 [0.2.3]: https://github.com/RealYHD/basalt-status/releases/tag/v0.2.3
 [0.2.2]: https://github.com/RealYHD/basalt-status/releases/tag/v0.2.2

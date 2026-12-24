@@ -1,19 +1,17 @@
 name: basalt-status
 label: Basalt Status
 kind: standalone
-version: "0.3.0"
+version: "0.4.0"
 manifest_version: 2
 requires_hermes: ">=0.23.6"
 description: >-
-  Persistent statusbar chip: Basalt slot readiness at all times, plus the
-  cause of a slow wait (slot contention, conversation-cache restore, prompt
-  reading, model wake). Observation only; every path fails open.
+  Persistent statusbar chip: the live state of each Basalt slot (idle /
+  prefilling / decoding), queue depth and model — an honest engine monitor
+  that never guesses which session owns which slot. Observation only; every
+  path fails open.
 author: Harrison Deng
 provides_tools: []
-provides_hooks:
-  - pre_api_request
-  - post_api_request
-  - api_request_error
+provides_hooks: []
 provides_middleware:
   - llm_request
 config_schema:
@@ -24,7 +22,7 @@ config_schema:
   show_waking:
     type: boolean
     default: true
-    description: Report a loading/asleep model as a cause ("waking model").
+    description: Show the engine as "waking model" while it loads or sleeps with auto-load.
   cache_ttl_ms:
     type: integer
     default: 300
@@ -34,5 +32,4 @@ config_schema:
     default: true
     description: >-
       Stamp Basalt's native session header (x-session-id) on provably-Basalt
-      calls so each conversation keeps its own slot (warm K/V) and waits are
-      attributable to the asking session instead of engine-wide signals.
+      calls so each conversation keeps its own slot (warm K/V).

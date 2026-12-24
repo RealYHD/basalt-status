@@ -1,15 +1,17 @@
 """Basalt Status — agent-side half.
 
-Registers the three per-call API hooks that bracket every provider request
-with its session id, plus one ``llm_request`` middleware that stamps
-Basalt's native session header on provably-Basalt calls (session affinity:
-each conversation keeps its own slot — warm K/V, attributable waits).
-The hooks only stamp a small filesystem registry (:mod:`runtime`); all
-classification happens in the dashboard backend (``dashboard/plugin_api.py``),
-which the desktop status chip polls.
+Registers one ``llm_request`` middleware that stamps Basalt's native session
+header (``x-session-id``) on provably-Basalt calls, so each conversation
+keeps its own slot: warm K/V on the next turn, and unowned traffic yields
+owned slots first.
+
+That is the only agent-side behavior. The status chip is fed entirely by the
+dashboard backend (``dashboard/plugin_api.py``), which reads Basalt's own
+status endpoints — nothing is stamped per call anymore, and the chip never
+claims which slot belongs to which session.
 
 Nothing here may raise into a turn: every path fails open, and the
-dispatcher runs these hooks on a timeout-bounded worker anyway.
+dispatcher runs the middleware on a timeout-bounded worker anyway.
 """
 
 from __future__ import annotations
@@ -20,40 +22,8 @@ except ImportError:  # loaded as a loose module
     import runtime  # type: ignore[no-redef]
 
 
-def _pre_api_request(**kwargs):
-    try:
-        runtime.note_call_start(
-            kwargs.get("session_id") or "",
-            api_request_id=kwargs.get("api_request_id") or "",
-            turn_id=kwargs.get("turn_id") or "",
-            model=kwargs.get("model") or "",
-            base_url=kwargs.get("base_url") or "",
-        )
-    except Exception:
-        pass  # fail open: a lost stamp only hides the chip for one call
-
-
-def _post_api_request(**kwargs):
-    try:
-        runtime.note_call_end(
-            kwargs.get("session_id") or "",
-            api_request_id=kwargs.get("api_request_id") or "",
-        )
-    except Exception:
-        pass
-
-
-def _api_request_error(**kwargs):
-    # A failed call still ends its wait window; clear the stamp so the chip
-    # does not linger on a dead request.
-    _post_api_request(**kwargs)
-
-
 def register(ctx):
-    ctx.register_hook("pre_api_request", _pre_api_request)
-    ctx.register_hook("post_api_request", _post_api_request)
-    ctx.register_hook("api_request_error", _api_request_error)
     try:
         ctx.register_middleware("llm_request", runtime.session_affinity_middleware)
     except Exception:
-        pass  # fail open: without injection the chip still works (heuristic mode)
+        pass  # fail open: without injection the engine behaves exactly as before
