@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-24
+
+### Added
+
+- README: **Basalt forks (other GPU generations)** section — why GPU-generation
+  forks (Turing via Sandstone/Basalt-Turing, Ada via Basalt-RTX40) should work
+  unchanged: the monitor is a pure HTTP status consumer and never touches GPU
+  identity; the exact endpoint/field contract a fork must retain; the layered
+  fail-open degradation; how to point `base_url` at a fork; and a 30-second
+  curl proof. Compatibility claims are sourced from the forks' published
+  READMEs/docs trees, not their live implementations.
+
 ## [0.4.0] - 2026-12-24
 
 ### Changed
@@ -132,7 +144,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queue numbers are server-wide (documented heuristic); per-request
   attribution is planned for a later release.
 
-[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/RealYHD/basalt-status/releases/tag/v0.4.1
 [0.4.0]: https://github.com/RealYHD/basalt-status/releases/tag/v0.4.0
 [0.3.0]: https://github.com/RealYHD/basalt-status/releases/tag/v0.3.0
 [0.2.3]: https://github.com/RealYHD/basalt-status/releases/tag/v0.2.3
