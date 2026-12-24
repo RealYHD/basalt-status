@@ -132,6 +132,51 @@ The poll interval (1000 ms) is a constant in `desktop/plugin.js`.
 - Basalt releases roughly weekly with breaking flag changes; this plugin reads
   only stable status endpoints (`/status`, `/v1/status`, `/slots`).
 
+## Basalt forks (other GPU generations)
+
+Basalt targets NVIDIA Blackwell (`sm_120`); community ports bring it to older
+generations — e.g. **Sandstone / [Basalt-Turing]** (Turing `sm_75`, based on
+Basalt 0.11.0, tested on a Quadro RTX 8000) and **[Basalt-RTX40]** (Ada
+Lovelace `sm_89`, RTX 40-series plus L4/L40/RTX 6000 Ada). **basalt-status
+should work against any of them unchanged**, because the monitor is a pure
+HTTP status consumer: it never touches CUDA, drivers, or GPU identity, and a
+GPU generation changes Basalt's kernel layer — not its HTTP contract. Both
+forks above adapt the architecture/kernel layer, keep Basalt's serving stack
+and docs tree, and advertise the same OpenAI/Anthropic-compatible APIs.
+
+What actually matters is the status-endpoint contract. The monitor reads:
+
+| Endpoint | Fields the monitor uses | If a fork changes them |
+|----------|-------------------------|------------------------|
+| `GET /status` | `queued`, `model` (fallback) | queue tail disappears; counts read 0 |
+| `GET /v1/status` | `concurrency.{serving, running, queued, preempted, requested}`, `loading`, `asleep`, `auto_load`, `model` | engine-wide numbers read 0/false; the per-slot rows still carry the display |
+| `GET /slots` | rows: `id`, `is_processing`, `state`, `tok_s`, `generated`, `max_tokens`, `prompt_tokens`, `prefill_done`, `ctx_used`, `n_ctx`, `reused` | a missing `state` falls back to busy/idle from `is_processing`; every number defaults to 0 |
+| header `x-session-id` | understood by Basalt ≥ 0.3.3 (session affinity → warm K/V) | a fork that doesn't know the header ignores it — harmless, no affinity |
+
+Degradation is layered and fail-open: full per-slot display → partial display
+(zeros where a field is missing) → `basalt unreachable` when the engine can't
+be read at all. The agent is never affected.
+
+To monitor a fork, point the plugin's `base_url` setting at that engine — the
+affinity middleware follows the same setting, so `x-session-id` injection
+works there too. One plugin instance monitors one engine. A 30-second proof
+against a running fork:
+
+```sh
+curl -s http://<fork-host>:11434/status | head -c 200
+curl -s http://<fork-host>:11434/slots  | head -c 200
+```
+
+If both answer in Basalt shape, the chip works verbatim.
+
+*Compatibility for the forks above is based on their published READMEs and
+docs trees (checked 2026-12-24), not on their live status implementations — a
+fork that redefines the status API would degrade per the table above rather
+than break.*
+
+[turing]: https://github.com/Wixely/Basalt-Turing
+[rtx40]: https://github.com/FahadAlAlawi/Basalt-RTX40
+
 ## Roadmap
 
 1. Per-session causes — only if Basalt ever exposes the owning session on
