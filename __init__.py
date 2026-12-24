@@ -1,9 +1,12 @@
 """Basalt Status — agent-side half.
 
 Registers the three per-call API hooks that bracket every provider request
-with its session id. The hooks only stamp a small filesystem registry
-(:mod:`runtime`); all classification happens in the dashboard backend
-(``dashboard/plugin_api.py``), which the desktop status chip polls.
+with its session id, plus one ``llm_request`` middleware that stamps
+Basalt's native session header on provably-Basalt calls (session affinity:
+each conversation keeps its own slot — warm K/V, attributable waits).
+The hooks only stamp a small filesystem registry (:mod:`runtime`); all
+classification happens in the dashboard backend (``dashboard/plugin_api.py``),
+which the desktop status chip polls.
 
 Nothing here may raise into a turn: every path fails open, and the
 dispatcher runs these hooks on a timeout-bounded worker anyway.
@@ -50,3 +53,7 @@ def register(ctx):
     ctx.register_hook("pre_api_request", _pre_api_request)
     ctx.register_hook("post_api_request", _post_api_request)
     ctx.register_hook("api_request_error", _api_request_error)
+    try:
+        ctx.register_middleware("llm_request", runtime.session_affinity_middleware)
+    except Exception:
+        pass  # fail open: without injection the chip still works (heuristic mode)
