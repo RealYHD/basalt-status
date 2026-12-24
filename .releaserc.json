@@ -7,7 +7,7 @@
     [
       "@semantic-release/exec",
       {
-        "prepareCmd": "python3 scripts/sync-version.py \"$SEMANTIC_RELEASE_NEXT_VERSION\""
+        "prepareCmd": "python3 scripts/sync-version.py \"${nextRelease.version}\""
       }
     ],
     "@semantic-release/github"
