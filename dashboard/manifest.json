@@ -2,7 +2,7 @@
   "name": "basalt-status",
   "label": "Basalt Status",
   "description": "Persistent slot-readiness readout and wait-cause classification for the local Basalt engine, served to the desktop status chip.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "api": "plugin_api.py",
   "tab": {
     "hidden": true

@@ -319,12 +319,18 @@ class WaitStateTests(unittest.TestCase):
         # Engine status still answers — the slot line is session-independent.
         self.assertEqual(result["detail"]["slots_total"], 2)
 
-    def test_entry_without_base_url_is_trusted(self):
+    def test_entry_without_base_url_is_not_trusted(self):
+        # An empty/missing base_url must never be assumed to be a Basalt call.
         self._stamp(base_url="")
-        self.api.fetch_engine = lambda base_url, ttl_ms=300: engine()
+        self.api.fetch_engine = lambda base_url, ttl_ms=300: engine(
+            slots=[processing_slot() for _ in range(2)],
+            v1={"concurrency": {"serving": 2, "queued": 1}},
+        )
         result = self.api._wait_state("s1")
-        self.assertTrue(result["in_flight"])
-        self.assertIsNone(result["cause"])
+        self.assertFalse(result["in_flight"])
+        self.assertIsNone(result["elapsed_ms"])
+        # Engine status still answers — the slot line is session-independent.
+        self.assertEqual(result["detail"]["slots_total"], 2)
 
 
 class RouterTests(unittest.TestCase):
