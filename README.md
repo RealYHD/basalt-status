@@ -1,4 +1,14 @@
-# Basalt Status
+<p align="center">
+  <img src="assets/banner.png" alt="Basalt Status — a persistent statusbar monitor for the local Basalt inference engine" width="100%">
+</p>
+
+<h1 align="center">Basalt Status</h1>
+
+<p align="center">
+  <a href="https://github.com/RealYHD/hermes-basalt-status/actions/workflows/ci.yml"><img src="https://github.com/RealYHD/hermes-basalt-status/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/hermes-%E2%89%A50.23.6-lightgrey" alt="Hermes >= 0.23.6">
+</p>
 
 A Hermes desktop plugin that keeps a **persistent** statusbar monitor of your
 local [Basalt](https://basaltllm.com) inference engine: it shows the **live
