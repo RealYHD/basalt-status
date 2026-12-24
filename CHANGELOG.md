@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-24
+
+### Added
+
+- README: **What `inject_session_id` actually does** — how the `x-session-id`
+  header pins a conversation to its slot, why the warm-continuation speedup
+  is mostly Basalt's content-keyed prompt cache rather than the header, the
+  server-side requirement (prompt caching enabled), and scope notes
+  (main-turn-only coverage; Hermes's native opt-in alternative). Config-table
+  pointer added.
+
 ## [0.4.1] - 2026-12-24
 
 ### Added
@@ -144,7 +155,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queue numbers are server-wide (documented heuristic); per-request
   attribution is planned for a later release.
 
-[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/RealYHD/basalt-status/releases/tag/v0.4.2
 [0.4.1]: https://github.com/RealYHD/basalt-status/releases/tag/v0.4.1
 [0.4.0]: https://github.com/RealYHD/basalt-status/releases/tag/v0.4.0
 [0.3.0]: https://github.com/RealYHD/basalt-status/releases/tag/v0.3.0
