@@ -5,8 +5,8 @@
  * readiness (e.g. `2/3 local slots ready · 1 queued`); while your call is
  * actually waiting past the show-after threshold it also names *why* the
  * engine is slow — slot contention, conversation-cache restore, prompt
- * reading, or model wake (e.g. `provider is currently busy · 4s · 2/3 local
- * slots ready`).
+ * reading, or model wake (e.g. `waiting for slot · 4s · 2/3 local slots
+ * ready`).
  *
  * Polls the plugin's gateway backend (ctx.rest → /api/plugins/basalt-status/)
  * once per second; the backend de-duplicates its Basalt reads with a short
@@ -90,9 +90,9 @@ export default {
     // locale, falling back to `en`, then the raw key.
     ctx.i18n.register({
       en: {
-        queued: 'provider is currently busy',
+        queued: 'waiting for slot',
         restoring: 'restoring conversation',
-        reading: 'provider is reading transcript',
+        reading: 'reading transcript',
         waking: 'waking model',
         seconds: (n) => `${n}s`,
         slotsReady: ({ ready, total }) => `${ready}/${total} local slots ready`,
