@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- README header: generated banner (`assets/banner.png`, regenerable source in
+  `assets/banner.html`), centered title, and a badge row (CI status, MIT
+  license, minimum Hermes version).
+
 ### Changed
 
 - **Repository renamed to `hermes-basalt-status`** (GitHub redirects the old

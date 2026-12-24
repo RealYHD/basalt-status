@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box }
+  html, body { width: 1280px; height: 400px; overflow: hidden }
+  body {
+    background:
+      radial-gradient(1150px 480px at 50% 128%, rgba(255, 110, 20, 0.13), transparent 62%),
+      linear-gradient(180deg, #0c0f16 0%, #0a0d13 100%);
+    font-family: 'Inter', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    color: #e6e9ef;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
+  }
+  .mark { display: flex; align-items: center; gap: 22px }
+  .stone {
+    width: 48px; height: 48px; border-radius: 14px;
+    background: linear-gradient(135deg, #2b313d, #161a22);
+    border: 1px solid #3a4150; position: relative; top: 3px;
+    box-shadow: 0 6px 22px rgba(0,0,0,.5);
+  }
+  .stone::after {
+    content: ''; position: absolute; inset: 12px; border-radius: 8px;
+    background: linear-gradient(135deg, #ff7a18, #b3400e); opacity: .9;
+  }
+  h1 { font-size: 64px; font-weight: 700; letter-spacing: -1.4px; color: #f2f5f9 }
+  h1 .accent { color: #ff8a3c }
+  .tag { font-size: 20px; color: #b3bcc9; font-weight: 400; letter-spacing: .1px }
+  .pills { display: flex; align-items: center; gap: 16px }
+  .pill {
+    height: 50px; border-radius: 13px;
+    background: #11151d; border: 1px solid #242b39;
+    display: flex; align-items: center; padding: 0 26px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Consolas, 'Liberation Mono', monospace;
+    font-size: 15.5px; color: #a3adbd; letter-spacing: .2px; white-space: nowrap;
+  }
+  .pill .hot { color: #e2e8f1 }
+  .pill .q { color: #ffb066 }
+</style>
+</head>
+<body>
+  <div class="mark">
+    <div class="stone"></div>
+    <h1>Basalt <span class="accent">Status</span></h1>
+  </div>
+  <div class="tag">A persistent statusbar monitor for the local Basalt inference engine</div>
+  <div class="pills">
+    <span class="pill">idle &middot; <span class="hot">decoding</span> &middot; idle &middot; <span class="q">1 queued</span></span>
+    <span class="pill">waking model</span>
+  </div>
+</body>
+</html>
