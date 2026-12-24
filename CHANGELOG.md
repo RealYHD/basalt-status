@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Repository renamed to `hermes-basalt-status`** (GitHub redirects the old
+  URL, so existing clone URLs and release links keep working). The plugin ID,
+  display label, install directory, REST namespace and config key are
+  unchanged — none of them were ever derived from the repository name. The
+  README install line and the GitHub description now reference the new slug.
+- **README accuracy pass**: the intro now acknowledges the session-affinity
+  half instead of calling the whole plugin observation-only; the desktop
+  install notes cover hot-loading and `hermes plugins install` auto-adoption;
+  the prompt-cache requirement cites the real `prompt-cache` pool setting
+  (default `6`, `--prompt-cache 0` off) rather than an on/off flag; the forks
+  table no longer claims an unverified minimum Basalt version for
+  `x-session-id`.
+
 ## [0.4.3] - 2026-12-24
 
 ### Added
