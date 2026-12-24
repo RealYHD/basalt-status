@@ -284,10 +284,12 @@ def _wait_state(session_id: str) -> dict:
     result = classify(snapshot, show_waking=_as_bool(cfg.get("show_waking"), True))
     in_flight = False
     if entry is not None:
-        # Only stamp calls that actually went to the configured Basalt engine.
+        # Count only calls that provably went to the configured Basalt engine:
+        # an empty or missing base_url is never assumed to be Basalt (a cloud
+        # call with an unset base_url must not inherit Basalt's cause messages).
         call_base = _norm_base(entry.get("base_url") or "")
         engine_base = _norm_base(base_url)
-        if not call_base or not engine_base or call_base == engine_base:
+        if call_base and engine_base and call_base == engine_base:
             in_flight = True
     result["in_flight"] = in_flight
     result["elapsed_ms"] = (
