@@ -1,7 +1,7 @@
 name: basalt-status
 label: Basalt Status
 kind: standalone
-version: "0.2.2"
+version: "0.2.3"
 manifest_version: 2
 requires_hermes: ">=0.23.6"
 description: >-
