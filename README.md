@@ -11,8 +11,10 @@ publishes about each slot, and nothing more. (Earlier versions tried to name
 *why* your call was waiting with cause messages; v0.4.0 removed that —
 attribution had to be inferred, and inference was wrong enough to matter.)
 
-The chip is observation only: with the plugin disabled, the agent behaves
-exactly as before, and every code path fails open.
+The display half is observation only. The plugin's one request-side effect is
+the session-affinity header described below (opt out via `inject_session_id`),
+and every code path fails open: with the plugin disabled, the agent behaves
+exactly as before.
 
 ## What the chip shows
 
@@ -61,12 +63,15 @@ Two halves ship in one repository and are linked by the plugin id `basalt-status
 
 ## Install
 
-The repository root **is** the plugin directory.
+The repository root **is** the plugin directory. The repository slug is
+`hermes-basalt-status`; the plugin ID stays `basalt-status` — the install
+directory, REST namespace and config key all derive from the ID, never the
+repository name.
 
 ### Gateway side (where Hermes runs)
 
 ```sh
-hermes plugins install RealYHD/basalt-status
+hermes plugins install RealYHD/hermes-basalt-status
 hermes plugins enable basalt-status
 ```
 
@@ -82,12 +87,14 @@ The plugin ships as a *unified package*: `desktop/plugin.js` inside the plugin
 directory is the desktop half.
 
 - **Same machine** (desktop app reads the same Hermes home as the gateway):
-  nothing extra — install the plugin as above.
+  nothing extra — `hermes plugins install` auto-adopts the desktop half into
+  `<hermes home>/desktop-plugins/basalt-status/`.
 - **Split machine** (e.g. desktop app on Windows, gateway on a server): copy
   `desktop/plugin.js` to the desktop app's Hermes home:
   `<hermes home>/desktop-plugins/basalt-status/plugin.js` (the folder name must
-  match the plugin id). Then run "Reload desktop plugins" from the app's ⌘K
-  menu, or restart the app. `hermes doctor` prints the active home if unsure.
+  match the plugin id). The app watches that folder and hot-loads the file;
+  "Reload desktop plugins" from the app's ⌘K menu is the fallback if it does
+  not appear. `hermes doctor` prints the active home if unsure.
 
 Whichever machine the app runs on, check **Settings → Plugins** after
 installing: the desktop half has a per-device enable toggle there, separate
@@ -130,10 +137,11 @@ What that buys you, honestly:
   conversation prefix is reused whether or not a session id is attached. The
   header's job is keeping each conversation's slot resident, so that reuse
   survives when several conversations run at once.
-- **Requirement: prompt caching must be enabled on the Basalt server** (the
-  server-side `--prompt-cache` flag). The warm-continuation speedup is
-  cache-driven; without it there is nothing to reuse, and the header alone
-  will not make second turns fast.
+- **Requirement: the server's prompt-cache pool must be on.** Basalt keeps
+  conversation checkpoints in a pool sized by `prompt-cache` (default `6`;
+  `--prompt-cache 0` switches the pool off). The warm-continuation speedup is
+  cache-driven; with the pool off there is nothing to reuse, and the header
+  alone will not make second turns fast.
 - **Concurrency is where pinning earns its keep.** With several
   conversations at once (sessions, cron, subagents), each keeps its K/V on
   its own slot instead of evicting one another — that is the regime where
@@ -200,7 +208,7 @@ What actually matters is the status-endpoint contract. The monitor reads:
 | `GET /status` | `queued`, `model` (fallback) | queue tail disappears; counts read 0 |
 | `GET /v1/status` | `concurrency.{serving, running, queued, preempted, requested}`, `loading`, `asleep`, `auto_load`, `model` | engine-wide numbers read 0/false; the per-slot rows still carry the display |
 | `GET /slots` | rows: `id`, `is_processing`, `state`, `tok_s`, `generated`, `max_tokens`, `prompt_tokens`, `prefill_done`, `ctx_used`, `n_ctx`, `reused` | a missing `state` falls back to busy/idle from `is_processing`; every number defaults to 0 |
-| header `x-session-id` | understood by Basalt ≥ 0.3.3 (session affinity → warm K/V) | a fork that doesn't know the header ignores it — harmless, no affinity |
+| header `x-session-id` | understood by Basalt (documented session affinity → warm K/V) | a fork that doesn't know the header ignores it — harmless, no affinity |
 
 Degradation is layered and fail-open: full per-slot display → partial display
 (zeros where a field is missing) → `basalt unreachable` when the engine can't
