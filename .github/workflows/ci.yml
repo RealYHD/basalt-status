@@ -52,3 +52,29 @@ jobs:
           cp desktop/plugin.js /tmp/plugin-check.mjs
           node --check /tmp/plugin-check.mjs
           echo "plugin.js syntax OK"
+
+  release:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write          # @semantic-release/github success/fail steps
+      pull-requests: write   # touch PRs linked to the release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0        # semantic-release needs full history + tags
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          # Node 22 (npm 10.x): semantic-release 25 supports ^22.14, and the
+          # npm 12 generation (Node 26) defaults allow-remote=none, which
+          # refuses the npm-package dependency in the semantic-release tree.
+          node-version: '22'
+      - name: Install release tooling
+        run: npm ci
+      - name: semantic-release
+        run: npx semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
