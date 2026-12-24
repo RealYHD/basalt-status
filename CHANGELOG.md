@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-23
+
+### Changed
+
+- An in-flight call stamp with an empty or missing `base_url` is no longer
+  assumed to be a Basalt call: a cause message now requires a proven
+  base-URL match against the configured engine (cloud-provider safety).
+
 ## [0.2.1] - 2026-12-23
 
 ### Changed
@@ -65,7 +73,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queue numbers are server-wide (documented heuristic); per-request
   attribution is planned for a later release.
 
-[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/RealYHD/basalt-status/releases/tag/v0.2.2
 [0.2.1]: https://github.com/RealYHD/basalt-status/releases/tag/v0.2.1
 [0.2.0]: https://github.com/RealYHD/basalt-status/releases/tag/v0.2.0
 [0.1.0]: https://github.com/RealYHD/basalt-status/releases/tag/v0.1.0
