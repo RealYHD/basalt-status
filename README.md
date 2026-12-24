@@ -29,14 +29,18 @@ Two halves ship in one repository and are linked by the plugin id `basalt-status
 
 ```
 [Gargantua — gateway process]                       [Desktop app]
- pre_api_request / post_api_request /               focusedSessionId
- api_request_error hooks                              │
-   → filesystem registry of in-flight calls          │ poll ~1 s, always
-     ($HERMES_HOME/plugin-data/basalt-status/)       │
-            │                                        ▼
- dashboard backend (plugin_api.py)  ◄── REST ──  statusbar chip (persistent)
-   GET /api/plugins/basalt-status/wait-state        "2/3 local slots ready · 1 queued"
-   GET /api/plugins/basalt-status/engine             or cause · time · slots
+ llm_request middleware: x-session-id header on      focusedSessionId
+ Basalt-bound calls (session affinity)                 │
+ pre_api_request / post_api_request /                  │ poll ~1 s, always
+ api_request_error hooks                               ▼
+   → filesystem registry of in-flight calls     statusbar chip (persistent)
+     ($HERMES_HOME/plugin-data/basalt-status/)  "2/3 local slots ready · 1 queued"
+            │                                 or cause · time · slots
+            ▼
+ dashboard backend (plugin_api.py)  ◄── REST ── (chip polls)
+   GET /api/plugins/basalt-status/wait-state
+   GET /api/plugins/basalt-status/engine
+   + session→slot attribution (slotmap.json)
             │
             ▼
  Basalt: /status + /v1/status + /slots (3 cheap localhost GETs,
@@ -46,10 +50,17 @@ Two halves ship in one repository and are linked by the plugin id `basalt-status
 - The **agent-side hooks** bracket every provider call with its session id. They
   only stamp a small JSON registry; the dispatcher runs them on a timeout-bounded
   worker, so they can never stall a turn.
-- The **dashboard backend** is a stateless classifier proxy. Every poll reads
-  the registry and Basalt's three status endpoints (de-duplicated by a short
-  TTL cache), and answers with slot readiness always, plus the in-flight state
-  of the asked session.
+- The **agent-side middleware** (`llm_request`) stamps Basalt's native
+  `x-session-id` header on provably-Basalt calls, so the engine keeps each
+  conversation's own slot (warm K/V) — and unowned traffic yields owned slots
+  first. Gated by the proven base-url match; cloud providers are never
+  touched; any surprise passes the call through unchanged.
+- The **dashboard backend** classifies every poll from the registry and
+  Basalt's three status endpoints (de-duplicated by a short TTL cache), and
+  answers with slot readiness always, plus the in-flight state of the asked
+  session. Since v0.3.0 it also learns a sticky session→slot map
+  (`slotmap.json`, cleared on engine restart) and attributes causes to the
+  asking session's own slot row when the evidence is strong.
 - The **desktop half** is a dumb renderer: it polls once per second, always,
   and draws whatever the backend says. It never touches the transcript, never
   edits Hermes source, and hides itself on any error.
@@ -63,6 +74,24 @@ Two halves ship in one repository and are linked by the plugin id `basalt-status
 | `restoring` | A processing slot with `generated == 0` and `tok_s == 0` (reading) whose per-slot `hit.vram/peer/cpu` ratio ≥ 0.25, or `reused > 0`, or a conversation-cache disk read (`pass_counts.file_reads > 0`) |
 | `reading` | Same reading slot with no cache involvement; `detail.prefill_ratio` reports `prefill_done / prompt_tokens` |
 | none | Every slot generating (first token is flowing), or the engine idle |
+
+### Per-session attribution (v0.3.0)
+
+Once the backend has learned which slot belongs to the asked session
+(session affinity keeps it stable), the cause is read from **that slot's
+row** instead of engine-wide signals:
+
+| Own slot state | Cause |
+|----------------|-------|
+| decoding with output | none — your tokens are already flowing, whatever other slots do |
+| prefilling, per-slot cache signal (`reused > 0`, hit ratio ≥ 0.25) | `restoring` |
+| prefilling, no cache signal | `reading` |
+| idle while your call is in flight, with a visible queue or preemption | `queued` |
+| idle, nothing visible | none (a mysterious gap is not guessed at) |
+
+Until the map converges — or when the row's model contradicts the call's —
+classification falls back to the engine-wide heuristic above. The learned map
+is per-session sticky and cleared wholesale on engine restart.
 
 ## Install
 
@@ -111,6 +140,7 @@ Under `plugins.entries.basalt-status.settings` in `config.yaml`:
 | `base_url` | string | `http://127.0.0.1:11434` | Basalt server base URL (a trailing `/v1` is tolerated) |
 | `show_waking` | boolean | `true` | Report a loading/asleep model as a cause |
 | `cache_ttl_ms` | integer | `300` | De-duplication window for Basalt status fetches |
+| `inject_session_id` | boolean | `true` | Stamp `x-session-id` on Basalt-bound calls (session affinity + attributable waits) |
 
 The chip's show-after threshold (2000 ms) and poll interval (1000 ms) are
 constants in `desktop/plugin.js`.
@@ -119,17 +149,18 @@ constants in `desktop/plugin.js`.
 
 | Route | Returns |
 |-------|---------|
-| `GET /api/plugins/basalt-status/wait-state?session_id=…` | `{in_flight, cause, elapsed_ms, detail, errors}` for one session — `detail` always carries engine status, including `slots_total` / `slots_busy` / `slots_ready` |
+| `GET /api/plugins/basalt-status/wait-state?session_id=…` | `{in_flight, cause, elapsed_ms, attributed, slot, detail, errors}` for one session — `detail` always carries engine status, including `slots_total` / `slots_busy` / `slots_ready`; `attributed`/`slot` report whether the cause was read from the session's own slot |
 | `GET /api/plugins/basalt-status/engine` | The raw classified engine snapshot, for debugging |
 
 ## Caveats
 
-- **Engine-level attribution.** Basalt's queue numbers are server-wide and its
-  status endpoints describe the most recent request, not yours. If another
-  client shares the engine (e.g. a memory service querying Basalt directly), a
-  queue observed during your wait is still reported as contention — the engine
-  *is* saturated, which is why you are waiting. Per-request attribution is the
-  first roadmap item below.
+- **Attribution converges; it does not arrive instantly.** Per-session
+  attribution (above) needs one strong-evidence observation before the
+  session→slot map is learned; until then — and whenever the mapped row
+  cannot be trusted — the engine-wide heuristic applies. Basalt's queue
+  numbers are server-wide, so during that window another client's queue can
+  still surface as your contention. The map is sticky (affinity keeps your
+  slot) and resets on engine restart.
 - **Cache signals are ratios, not per-request counters.** The `restoring`
   threshold (hit ratio ≥ 0.25) is a judgment call, tunable in one place.
 - **Cross-machine desktop.** The desktop app polls the gateway it is connected
@@ -141,8 +172,8 @@ constants in `desktop/plugin.js`.
 
 ## Roadmap
 
-1. Per-request attribution: inject Basalt's native `session_id` into provider
-   calls via `llm_request` middleware so queue/cache signals map to one request.
+1. Deterministic attribution: if Basalt exposes the owning session on
+   `/slots` rows, the learned session→slot map becomes a direct read.
 2. Prefill progress percentage in the chip (from per-slot `prefill_done`).
 3. Surface the same classification in the TUI.
 

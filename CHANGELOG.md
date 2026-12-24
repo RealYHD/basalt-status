@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+### Added
+
+- **Per-session attribution** (fixes engine-wide cause leakage): the new
+  `llm_request` middleware stamps Basalt's native `x-session-id` header on
+  provably-Basalt calls, giving each conversation its own slot (warm K/V,
+  affinity). The backend learns a sticky session→slot map (`slotmap.json`,
+  cleared on engine restart) and reads causes from the asking session's own
+  slot row — decoding means tokens are flowing (no cause, whatever other
+  slots do), prefill decides `reading` vs `restoring` from per-slot signals
+  only. Engine-wide `file_reads`/queue signals no longer leak into an
+  attributed cause.
+- New config key `inject_session_id` (default `true`) to disable injection.
+- New `wait-state` response fields `attributed` and `slot`.
+
+### Changed
+
+- Backend docstring cause table now matches the v0.2.3 chip wording.
+
 ## [0.2.3] - 2026-12-24
 
 ### Changed
@@ -82,7 +102,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queue numbers are server-wide (documented heuristic); per-request
   attribution is planned for a later release.
 
-[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/RealYHD/basalt-status/releases/tag/v0.3.0
 [0.2.3]: https://github.com/RealYHD/basalt-status/releases/tag/v0.2.3
 [0.2.2]: https://github.com/RealYHD/basalt-status/releases/tag/v0.2.2
 [0.2.1]: https://github.com/RealYHD/basalt-status/releases/tag/v0.2.1
