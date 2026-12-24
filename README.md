@@ -106,9 +106,48 @@ Under `plugins.entries.basalt-status.settings` in `config.yaml`:
 | `base_url` | string | `http://127.0.0.1:11434` | Basalt server base URL (a trailing `/v1` is tolerated) |
 | `show_waking` | boolean | `true` | Show the engine as `waking model` while it loads or sleeps with auto-load |
 | `cache_ttl_ms` | integer | `300` | De-duplication window for Basalt status fetches |
-| `inject_session_id` | boolean | `true` | Stamp `x-session-id` on provably-Basalt calls (session affinity → warm K/V) |
+| `inject_session_id` | boolean | `true` | Stamp `x-session-id` on provably-Basalt calls (session affinity; requires server-side prompt caching — [details](#what-inject_session_id-actually-does)) |
 
 The poll interval (1000 ms) is a constant in `desktop/plugin.js`.
+
+## What `inject_session_id` actually does
+
+`inject_session_id` stamps Basalt's native `x-session-id` header on
+provably-Basalt calls. Basalt reads that header and pins the conversation to
+one slot — its documented affinity behaviour — so the conversation's K/V
+stays resident on that slot instead of being shared out among unowned
+traffic.
+
+What that buys you, honestly:
+
+- **The pinning is what the plugin contributes.** A conversation keeps
+  returning to its own slot — routing, independent of any cache.
+- **The latency win on warm continuations mostly isn't the header's.** It
+  comes from Basalt's *prompt cache*, which is content-keyed: an identical
+  conversation prefix is reused whether or not a session id is attached. The
+  header's job is keeping each conversation's slot resident, so that reuse
+  survives when several conversations run at once.
+- **Requirement: prompt caching must be enabled on the Basalt server** (the
+  server-side `--prompt-cache` flag). The warm-continuation speedup is
+  cache-driven; without it there is nothing to reuse, and the header alone
+  will not make second turns fast.
+- **Concurrency is where pinning earns its keep.** With several
+  conversations at once (sessions, cron, subagents), each keeps its K/V on
+  its own slot instead of evicting one another — that is the regime where
+  pinning keeps cold prefills from creeping back under load.
+- **First turns never benefit** — there is nothing to reuse yet.
+
+Scope notes: the middleware covers the main turn dispatch only; auxiliary
+calls (compression, titles, vision) bypass it. Hermes also ships a native
+opt-in (`providers.<name>.session_affinity_header` on a provider entry) that
+covers auxiliary calls too and keys on a conversation-root value stable
+across compaction; typical Basalt provider entries do not declare it, so this
+plugin's middleware is what stamps the header. The two coexist safely — the
+plugin never overrides an existing session header.
+
+So: keep it enabled for multi-conversation workloads; do not expect it to be
+the reason a single conversation's second turn is fast. That is the server's
+prompt cache doing its job.
 
 ## Endpoints
 
