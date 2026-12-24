@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [master, develop]
+  pull_request:
+    branches: [master, develop]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Install test dependencies
+        # The plugin itself is stdlib-only. FastAPI is what the dashboard host
+        # provides at runtime; the tests load plugin_api.py the same way.
+        run: pip install fastapi pyyaml
+
+      - name: Unit tests (stdlib unittest, no network)
+        run: python -m unittest discover -s tests -v
+
+      - name: Manifests parse and versions agree
+        run: |
+          python - <<'EOF'
+          import json
+
+          import yaml
+
+          with open('plugin.yaml', encoding='utf-8') as fh:
+              plugin = yaml.safe_load(fh)
+          with open('dashboard/manifest.json', encoding='utf-8') as fh:
+              manifest = json.load(fh)
+
+          assert str(plugin['version']) == str(manifest['version']), (
+              f"version mismatch: plugin.yaml {plugin['version']} != "
+              f"manifest.json {manifest['version']}"
+          )
+          print(f"manifests OK, version {plugin['version']}")
+          EOF
+
+      - name: Desktop half syntax check
+        run: |
+          cp desktop/plugin.js /tmp/plugin-check.mjs
+          node --check /tmp/plugin-check.mjs
+          echo "plugin.js syntax OK"
