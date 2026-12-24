@@ -11,15 +11,15 @@ each deserves a different message:
 
 | Cause | What Basalt is doing | Chip message |
 |-------|----------------------|--------------|
-| `queued` | Requests are waiting for a free slot | provider is currently busy |
+| `queued` | Requests are waiting for a free slot | waiting for slot |
 | `restoring` | A slot is reloading cached conversation KV | restoring conversation |
-| `reading` | A slot is cold-reading the prompt (prefill) | provider is reading transcript |
+| `reading` | A slot is cold-reading the prompt (prefill) | reading transcript |
 | `waking` | The model is loading (sleep / auto-load) | waking model |
 
 The chip itself is always visible: it shows slot readiness (`2/3 local slots
 ready · 1 queued`) at all times, and the cause message joins it only while your
-call is actually waiting past a 2 s threshold (`provider is currently busy · 4s
-· 2/3 local slots ready`). A warm-cache hit (~1 s TTFT) never triggers a cause
+call is actually waiting past a 2 s threshold (`waiting for slot · 4s · 2/3
+local slots ready`). A warm-cache hit (~1 s TTFT) never triggers a cause
 message. The chip is observation only: with the plugin disabled, the agent
 behaves exactly as before, and every code path fails open.
 
