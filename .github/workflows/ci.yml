@@ -59,6 +59,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      issues: write          # @semantic-release/github success/fail steps
+      pull-requests: write   # touch PRs linked to the release
     steps:
       - uses: actions/checkout@v7
         with:
