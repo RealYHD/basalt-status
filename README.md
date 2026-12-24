@@ -121,7 +121,10 @@ traffic.
 What that buys you, honestly:
 
 - **The pinning is what the plugin contributes.** A conversation keeps
-  returning to its own slot — routing, independent of any cache.
+  returning to the slot that already holds its K/V, so the next turn
+  continues in place — the engine skips moving or restoring cached state
+  (park/unpark between the RAM and disk tiers, checkpoint loads, or a cold
+  re-prefill) to serve it. Routing, independent of any cache.
 - **The latency win on warm continuations mostly isn't the header's.** It
   comes from Basalt's *prompt cache*, which is content-keyed: an identical
   conversation prefix is reused whether or not a session id is attached. The
@@ -136,6 +139,13 @@ What that buys you, honestly:
   its own slot instead of evicting one another — that is the regime where
   pinning keeps cold prefills from creeping back under load.
 - **First turns never benefit** — there is nothing to reuse yet.
+- **One slot? Pinning has nothing to pick.** Basalt conditions its
+  session→slot routing on having several slots to choose between, and its
+  cache identification is content-keyed regardless: the engine tokenizes
+  every prompt and matches it against what each slot holds, its checkpoints
+  and the parked conversations. A single-slot engine therefore still reuses
+  cache without the header — the header is inert but harmless there, and
+  starts earning its keep at `--max-running 2+`.
 
 Scope notes: the middleware covers the main turn dispatch only; auxiliary
 calls (compression, titles, vision) bypass it. Hermes also ships a native

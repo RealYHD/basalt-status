@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-24
+
+### Added
+
+- README: the `inject_session_id` section now explains what pinning avoids
+  — moving or restoring cached state (park/unpark churn, checkpoint loads,
+  cold re-prefill) by continuing the conversation on the slot that already
+  holds its K/V — and how a single-slot engine behaves (pinning inert;
+  cache identification is content-keyed, so reuse still happens without
+  the header).
+
 ## [0.4.2] - 2026-12-24
 
 ### Added
@@ -155,7 +166,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queue numbers are server-wide (documented heuristic); per-request
   attribution is planned for a later release.
 
-[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/RealYHD/basalt-status/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/RealYHD/basalt-status/releases/tag/v0.4.3
 [0.4.2]: https://github.com/RealYHD/basalt-status/releases/tag/v0.4.2
 [0.4.1]: https://github.com/RealYHD/basalt-status/releases/tag/v0.4.1
 [0.4.0]: https://github.com/RealYHD/basalt-status/releases/tag/v0.4.0
