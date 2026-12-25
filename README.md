@@ -12,8 +12,11 @@
 
 A Hermes desktop plugin that keeps a **persistent** statusbar monitor of your
 local [Basalt](https://basaltllm.com) inference engine: it shows the **live
-state of every slot** — `idle · prefilling · idle`, plus `· 1 queued` when
-requests wait — with the model and per-slot detail in the tooltip.
+rate of every slot** — `idle · ↑ 2.5k tok/s · 79 tok/s`, plus `· 1 queued` when
+requests wait — with the model and per-slot detail in the tooltip. Decoding
+rates are the engine's own `tok_s`; prefill rates are derived from
+`prefill_done` over the request's `started` (the engine publishes no live
+prefill rate — see Caveats).
 
 The monitor is honest by design: Basalt does not publish which session owns
 which slot, so the chip never claims one. It reports exactly what the engine
@@ -31,7 +34,7 @@ exactly as before.
 | Engine condition | Chip |
 |------------------|------|
 | Every slot idle | `idle · idle · idle` |
-| A slot is working | `idle · prefilling · idle`, `idle · decoding · idle`, … |
+| A slot is working | `idle · ↑ 2.5k tok/s · idle`, `idle · 79 tok/s · idle`, … |
 | Requests waiting for a slot | `… · 1 queued` |
 | Model loading (sleep / auto-load) | `waking model` (toggle: `show_waking`) |
 | Engine cannot be read | `basalt unreachable` |
@@ -50,7 +53,7 @@ Two halves ship in one repository and are linked by the plugin id `basalt-status
  Basalt-bound calls (session affinity → warm K/V)    │ poll ~1 s, always
                                                      ▼
  dashboard backend (plugin_api.py)  ◄── REST ── statusbar chip (persistent)
-   GET /api/plugins/basalt-status/state               "idle · decoding · idle · 1 queued"
+   GET /api/plugins/basalt-status/state               "idle · ↑ 2.5k tok/s · 79 tok/s · 1 queued"
    GET /api/plugins/basalt-status/engine                      │ hover
             │                                                 ▼
             ▼                                        per-slot tooltip detail
@@ -181,7 +184,7 @@ prompt cache doing its job.
 
 | Route | Returns |
 |-------|---------|
-| `GET /api/plugins/basalt-status/state` | `{base_url, detail}` — `detail.slots` is the per-slot readout (id, state, busy, tok/s, generated/max tokens, prompt/prefill tokens, ctx_used/n_ctx, reused); plus `queued`, `slots_total` / `slots_busy` / `slots_ready`, `waking`, `model`, `errors` |
+| `GET /api/plugins/basalt-status/state` | `{base_url, detail}` — `detail.slots` is the per-slot readout (id, state, busy, tok/s, derived prefill tok/s, generated/max tokens, prompt/prefill tokens, ctx_used/n_ctx, reused); plus `queued`, `slots_total` / `slots_busy` / `slots_ready`, `waking`, `model`, `errors` |
 | `GET /api/plugins/basalt-status/wait-state` | Deprecated alias of `/state`, kept so chip builds before v0.4.0 degrade to the plain readiness line instead of vanishing |
 | `GET /api/plugins/basalt-status/engine` | The raw engine snapshot plus the readout, for debugging |
 
@@ -217,7 +220,7 @@ What actually matters is the status-endpoint contract. The monitor reads:
 |----------|-------------------------|------------------------|
 | `GET /status` | `queued`, `model` (fallback) | queue tail disappears; counts read 0 |
 | `GET /v1/status` | `concurrency.{serving, running, queued, preempted, requested}`, `loading`, `asleep`, `auto_load`, `model` | engine-wide numbers read 0/false; the per-slot rows still carry the display |
-| `GET /slots` | rows: `id`, `is_processing`, `state`, `tok_s`, `generated`, `max_tokens`, `prompt_tokens`, `prefill_done`, `ctx_used`, `n_ctx`, `reused` | a missing `state` falls back to busy/idle from `is_processing`; every number defaults to 0 |
+| `GET /slots` | rows: `id`, `is_processing`, `state`, `tok_s`, `generated`, `max_tokens`, `prompt_tokens`, `prefill_done`, `ctx_used`, `n_ctx`, `reused`, `started` | a missing `state` falls back to busy/idle from `is_processing`; every number defaults to 0. No live prefill rate is published (`tok_s` is `0.0` and `prompt_ms` is `null` while prefilling), so `prefill_tok_s` is derived as `prefill_done / (now − started)` |
 | header `x-session-id` | understood by Basalt (documented session affinity → warm K/V) | a fork that doesn't know the header ignores it — harmless, no affinity |
 
 Degradation is layered and fail-open: full per-slot display → partial display

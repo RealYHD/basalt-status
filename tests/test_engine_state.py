@@ -102,6 +102,36 @@ class EngineStateTests(unittest.TestCase):
         self.assertEqual(slot["state"], "prefilling")
         self.assertEqual(slot["prefill_done"], 500)
         self.assertEqual(slot["prompt_tokens"], 1000)
+        # No `started` on the row: no rate can be derived yet.
+        self.assertIsNone(slot["prefill_tok_s"])
+
+    def test_prefill_rate_is_derived_from_prefill_done_over_started(self):
+        # Live probe shape (engine 0.11.0, state spelled "prefill"):
+        # 37,717 of 37,718 tokens done 15.0 s after `started`.
+        now = 1798192719.0
+        row = busy_slot(
+            1, state="prefill", tok_s=0.0, generated=0,
+            prompt_tokens=37718, prefill_done=37717, reused=None,
+            started=now - 15.0,
+        )
+        result = self.api.engine_state(engine(slots=[row]), now=now)
+        self.assertAlmostEqual(result["slots"][0]["prefill_tok_s"], 37717 / 15.0, places=1)
+
+    def test_prefill_rate_is_null_until_first_chunk_lands(self):
+        # The first ~1 s of a live prefill: `prefill_done` is null.
+        now = 1798192705.0
+        row = busy_slot(
+            1, state="prefill", tok_s=0.0, generated=0,
+            prompt_tokens=37718, prefill_done=None, reused=None,
+            started=now - 0.5,
+        )
+        result = self.api.engine_state(engine(slots=[row]), now=now)
+        self.assertIsNone(result["slots"][0]["prefill_tok_s"])
+
+    def test_decoding_slot_has_no_prefill_rate(self):
+        result = self.api.engine_state(engine(slots=[busy_slot(0)]), now=1798192719.0)
+        self.assertIsNone(result["slots"][0]["prefill_tok_s"])
+        self.assertAlmostEqual(result["slots"][0]["tok_s"], 421.8)
 
     def test_state_falls_back_from_is_processing(self):
         bare_idle = idle_slot(0)
