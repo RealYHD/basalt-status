@@ -4,9 +4,10 @@ Mounted at ``/api/plugins/basalt-status/`` by the dashboard host. The desktop
 half polls ``GET /state`` once per second; this module answers with the live
 state of every Basalt slot plus engine-wide numbers:
 
-    slots[]    per-slot readout — id, state (idle / prefilling / decoding / …),
-               busy flag, tok_s, generated/max_tokens, prompt/prefill tokens,
-               ctx_used/n_ctx, reused tokens
+    slots[]    per-slot readout — id, state (idle / prefill / decoding / …),
+               busy flag, tok_s (decode rate), prefill_tok_s (derived live
+               prefill rate, null until the first chunk lands), generated/
+               max_tokens, prompt/prefill tokens, ctx_used/n_ctx, reused
     queued     requests waiting for a slot (max of /status and concurrency)
     waking     the engine is loading / asleep with auto-load (engine state,
                not a guess about anyone's session)
@@ -144,14 +145,53 @@ def _slot_rows(slots: Any) -> list:
     return []
 
 
-def engine_state(engine: dict, *, show_waking: bool = True) -> dict:
+def _prefill_tok_s(row: dict, state: str, now: float) -> float | None:
+    """Live prefill rate for a prefilling slot, or ``None`` when unknowable.
+
+    Basalt publishes no prefill rate on ``/slots``: ``tok_s`` stays ``0.0``
+    and ``prompt_ms`` / ``ttft_s`` / ``reused`` stay ``null`` until decoding
+    starts, and the only rate it ever publishes (``prompt_per_second`` in
+    the request ``timings`` / ``/v1/status`` ``last_timings``) is
+    post-hoc, for the last completed request. What ``/slots`` does publish
+    live is ``prefill_done`` (advancing in 2048-token chunks) alongside the
+    request's ``started`` epoch, so the rate is derived cumulatively as
+    ``prefill_done / (now - started)`` — the same mean the server's own
+    final ``prompt_per_second`` reports. Stateless: a new request brings a
+    new ``started``, so the baseline resets itself. ``None`` for the first
+    second or so, while ``prefill_done`` is still ``null``.
+    """
+    if state not in ("prefill", "prefilling"):
+        return None
+    raw_done = row.get("prefill_done")
+    if raw_done is None:
+        return None
+    started = row.get("started")
+    if started is None:
+        return None
+    try:
+        elapsed = now - float(started)
+    except (TypeError, ValueError):
+        return None
+    if elapsed <= 0:
+        return None
+    done = _num(raw_done)
+    if done <= 0:
+        return None
+    return done / elapsed
+
+
+def engine_state(engine: dict, *, show_waking: bool = True, now: float | None = None) -> dict:
     """One engine snapshot → the per-slot readout plus engine-wide numbers.
 
-    Pure: no I/O, no clock. Slot states are Basalt's own words (``idle``,
-    ``prefilling``, ``decoding``, …); a missing state falls back to busy /
-    idle from ``is_processing``. ``waking`` is engine state (loading, or
-    asleep with auto-load), never a claim about any session's wait.
+    Pure apart from the ``now`` default (the wall clock, used only for the
+    derived prefill rate; tests pass it explicitly). Slot states are
+    Basalt's own words (``idle``, ``prefill``, ``decoding``, …); a missing
+    state falls back to busy / idle from ``is_processing``. ``waking`` is
+    engine state (loading, or asleep with auto-load), never a claim about
+    any session's wait.
     """
+    if now is None:
+        now = time.time()
     status = engine.get("status") if isinstance(engine.get("status"), dict) else {}
     v1 = engine.get("v1_status") if isinstance(engine.get("v1_status"), dict) else {}
     rows = _slot_rows(engine.get("slots"))
@@ -167,12 +207,15 @@ def engine_state(engine: dict, *, show_waking: bool = True) -> dict:
     slots: list[dict[str, Any]] = []
     for row in sorted(rows, key=lambda r: _num(r.get("id"))):
         busy = bool(row.get("is_processing"))
+        state = str(row.get("state") or ("busy" if busy else "idle"))
+        prefill_rate = _prefill_tok_s(row, state, now)
         slots.append(
             {
                 "id": row.get("id") if isinstance(row.get("id"), int) else None,
-                "state": str(row.get("state") or ("busy" if busy else "idle")),
+                "state": state,
                 "busy": busy,
                 "tok_s": round(_num(row.get("tok_s")), 1),
+                "prefill_tok_s": round(prefill_rate, 1) if prefill_rate is not None else None,
                 "generated": int(_num(row.get("generated"))),
                 "max_tokens": int(_num(row.get("max_tokens"))),
                 "prompt_tokens": int(_num(row.get("prompt_tokens"))),

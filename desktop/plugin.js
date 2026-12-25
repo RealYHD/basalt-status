@@ -1,9 +1,13 @@
 /**
  * Basalt Status — desktop half (statusbar chip).
  *
- * Persistent engine monitor: it shows the live state of every Basalt slot
- * (e.g. `idle · prefilling · idle`, plus `· 1 queued` when requests wait)
- * and the model, with per-slot detail in the tooltip. It never claims which
+ * Persistent engine monitor: it shows the live rate of every Basalt slot
+ * (e.g. `idle · ↑ 2.5k tok/s · 79 tok/s`, plus `· 1 queued` when requests
+ * wait) and the model, with per-slot detail in the tooltip. Decode rates
+ * come straight from the engine's `tok_s`; prefill rates are derived by
+ * the backend from `prefill_done` over the request's `started` (the
+ * engine publishes no live prefill rate), and a bare `↑` marks a prefill
+ * whose first chunk has not landed yet. It never claims which
  * slot belongs to which session — Basalt does not expose that binding — so
  * the chip only ever reports what the engine itself publishes.
  *
@@ -33,20 +37,45 @@ function fmtNum(n) {
   return v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v))
 }
 
+function fmtRate(n) {
+  const v = Number(n || 0)
+  return v >= 1000 ? `${(v / 1000).toFixed(1)}k tok/s` : `${Math.round(v)} tok/s`
+}
+
+function isPrefill(s) {
+  return s.state === 'prefill' || s.state === 'prefilling'
+}
+
 function slotLabel(s) {
   const id = s && s.id != null ? s.id : '?'
   let p = `slot ${id}: ${s.state || (s.busy ? 'busy' : 'idle')}`
   const tokS = Number(s.tok_s || 0)
+  const prefillTokS = Number(s.prefill_tok_s || 0)
   const maxTok = Number(s.max_tokens || 0)
   const gen = Number(s.generated || 0)
   const prompt = Number(s.prompt_tokens || 0)
   const prefill = Number(s.prefill_done || 0)
-  if (tokS > 0) p += ` · ${Math.round(tokS)} tok/s`
+  if (prefillTokS > 0) p += ` · ↑ ${fmtRate(prefillTokS)}`
+  if (tokS > 0) p += ` · ${fmtRate(tokS)}`
   if (maxTok > 0) p += ` · ${fmtNum(gen)}/${fmtNum(maxTok)} tok`
   else if (prompt > 0 && gen === 0) p += ` · prefill ${fmtNum(prefill)}/${fmtNum(prompt)}`
   const nCtx = Number(s.n_ctx || 0)
   if (nCtx > 0) p += ` · ctx ${Math.round((Number(s.ctx_used || 0) / nCtx) * 100)}%`
   return p
+}
+
+// Chip segment for one slot: the live rate, not the state word. Decoding
+// shows its tok/s; prefill shows its derived tok/s behind an up-arrow
+// (the arrow is what separates the two rates), or a bare ↑ before the
+// first 2048-token chunk lands; idle stays idle.
+function slotChipText(s) {
+  if (isPrefill(s)) {
+    const rate = Number(s.prefill_tok_s || 0)
+    return rate > 0 ? `↑ ${fmtRate(rate)}` : '↑'
+  }
+  const tokS = Number(s.tok_s || 0)
+  if (s.busy && tokS > 0) return fmtRate(tokS)
+  return s.state || (s.busy ? 'busy' : 'idle')
 }
 
 function buildTip(d) {
@@ -88,7 +117,7 @@ function StatusChip({ rest }) {
   } else if (d.waking) {
     text = t('waking')
   } else if (slots.length) {
-    text = slots.map((s) => s.state || (s.busy ? 'busy' : 'idle')).join(' · ')
+    text = slots.map(slotChipText).join(' · ')
     if (queued > 0) text += ` · ${t('queuedTail', queued)}`
   } else {
     // Reachable but no slot rows: fall back to the readiness count.
@@ -104,7 +133,7 @@ function StatusChip({ rest }) {
 export default {
   id: ID, // must match the folder name
   name: 'Basalt Status',
-  description: 'Persistent statusbar chip: the live state of each Basalt slot, queue depth, and model.',
+  description: 'Persistent statusbar chip: the live tok/s of each Basalt slot (prefill behind ↑, decode plain), queue depth, and model.',
   register(ctx) {
     // Ship our own strings; `usePluginI18n` resolves them against the active
     // locale, falling back to `en`, then the raw key.
