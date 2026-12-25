@@ -2,12 +2,12 @@
  * Basalt Status — desktop half (statusbar chip).
  *
  * Persistent engine monitor: it shows the live rate of every Basalt slot
- * (e.g. `idle · ↑ 2.5k tok/s · 79 tok/s`, plus `· 1 queued` when requests
+ * (e.g. `idle · ↑ 2.5k tok/s · ↓ 79 tok/s`, plus `· 1 queued` when requests
  * wait) and the model, with per-slot detail in the tooltip. Decode rates
  * come straight from the engine's `tok_s`; prefill rates are derived by
  * the backend from `prefill_done` over the request's `started` (the
- * engine publishes no live prefill rate), and a bare `↑` marks a prefill
- * whose first chunk has not landed yet. It never claims which
+ * engine publishes no live prefill rate), and a bare `↑` / `↓` marks a
+ * slot whose first chunk / first token has not landed yet. It never claims which
  * slot belongs to which session — Basalt does not expose that binding — so
  * the chip only ever reports what the engine itself publishes.
  *
@@ -56,7 +56,7 @@ function slotLabel(s) {
   const prompt = Number(s.prompt_tokens || 0)
   const prefill = Number(s.prefill_done || 0)
   if (prefillTokS > 0) p += ` · ↑ ${fmtRate(prefillTokS)}`
-  if (tokS > 0) p += ` · ${fmtRate(tokS)}`
+  if (tokS > 0) p += ` · ↓ ${fmtRate(tokS)}`
   if (maxTok > 0) p += ` · ${fmtNum(gen)}/${fmtNum(maxTok)} tok`
   else if (prompt > 0 && gen === 0) p += ` · prefill ${fmtNum(prefill)}/${fmtNum(prompt)}`
   const nCtx = Number(s.n_ctx || 0)
@@ -64,18 +64,20 @@ function slotLabel(s) {
   return p
 }
 
-// Chip segment for one slot: the live rate, not the state word. Decoding
-// shows its tok/s; prefill shows its derived tok/s behind an up-arrow
-// (the arrow is what separates the two rates), or a bare ↑ before the
-// first 2048-token chunk lands; idle stays idle.
+// Chip segment for one slot: the live rate, not the state word. The
+// arrow says which direction tokens are moving: ↑ prefill (prompt in,
+// derived tok/s, or a bare ↑ before the first 2048-token chunk lands),
+// ↓ decoding (the engine's tok_s, or a bare ↓ before the first token).
+// Idle stays idle.
 function slotChipText(s) {
   if (isPrefill(s)) {
     const rate = Number(s.prefill_tok_s || 0)
     return rate > 0 ? `↑ ${fmtRate(rate)}` : '↑'
   }
   const tokS = Number(s.tok_s || 0)
-  if (s.busy && tokS > 0) return fmtRate(tokS)
-  return s.state || (s.busy ? 'busy' : 'idle')
+  if (s.busy && tokS > 0) return `↓ ${fmtRate(tokS)}`
+  if (s.busy) return '↓'
+  return s.state || 'idle'
 }
 
 function buildTip(d) {
@@ -133,7 +135,7 @@ function StatusChip({ rest }) {
 export default {
   id: ID, // must match the folder name
   name: 'Basalt Status',
-  description: 'Persistent statusbar chip: the live tok/s of each Basalt slot (prefill behind ↑, decode plain), queue depth, and model.',
+  description: 'Persistent statusbar chip: the live tok/s of each Basalt slot (↑ prefill, ↓ decode), queue depth, and model.',
   register(ctx) {
     // Ship our own strings; `usePluginI18n` resolves them against the active
     // locale, falling back to `en`, then the raw key.

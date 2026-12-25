@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Chip shows live rates, not state words.** Decoding slots show their
-  `tok_s` (`79 tok/s`); prefilling slots show a derived prefill rate
+  `tok_s` behind a down-arrow (`↓ 79 tok/s`, or a bare `↓` before the first
+  token); prefilling slots show a derived prefill rate
   behind an up-arrow (`↑ 2.5k tok/s`, or a bare `↑` before the first
   2048-token chunk lands). Basalt publishes no live prefill rate on
   `/slots` (`tok_s` stays `0.0`, `prompt_ms`/`ttft_s`/`reused` stay
