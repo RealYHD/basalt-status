@@ -1,12 +1,13 @@
 /**
  * Basalt Status — desktop half (statusbar chip).
  *
- * Persistent engine monitor: it shows the live rate of every Basalt slot
- * (e.g. `idle · ↑ 2.5k tok/s · ↑ 42% · ↓ 79 tok/s`, plus `· 1 queued` when
- * requests wait) and the model, with per-slot detail in the tooltip.
- * Prefill progress is exact, not estimated: Basalt publishes both
- * `prefill_done` and the total `prompt_tokens` on `/slots`, so the
- * percentage is their ratio. Decode rates
+ * Persistent engine monitor: it shows the live state of every Basalt slot
+ * (e.g. `idle · ↑ 42% · ↓ 79 tok/s`, plus `· 1 queued` when requests
+ * wait) and the model, with per-slot detail in the tooltip. The chip
+ * shows prefill progress only (`↑ 42%`); the prefill rate lives in the
+ * hover tooltip. Prefill progress is exact, not estimated: Basalt
+ * publishes both `prefill_done` and the total `prompt_tokens` on
+ * `/slots`, so the percentage is their ratio. Decode rates
  * come straight from the engine's `tok_s`; prefill rates are derived by
  * the backend from `prefill_done` over the request's `started` (the
  * engine publishes no live prefill rate), and a bare `↑` / `↓` marks a
@@ -82,14 +83,15 @@ function slotLabel(s) {
 
 // Chip segment for one slot: the live rate, not the state word. The
 // arrow says which direction tokens are moving: ↑ prefill (prompt in,
-// derived tok/s plus progress as prefill_done / prompt_tokens, or a
-// bare ↑ before the first 2048-token chunk lands), ↓ decoding (the
-// engine's tok_s, or a bare ↓ before the first token). Idle stays idle.
+// progress as prefill_done / prompt_tokens — the rate itself is in the
+// tooltip, or a bare ↑ before the first 2048-token chunk lands),
+// ↓ decoding (the engine's tok_s, or a bare ↓ before the first token).
+// Idle stays idle.
 function slotChipText(s) {
   if (isPrefill(s)) {
-    const rate = Number(s.prefill_tok_s || 0)
+    // Chip: progress only — `↑ 42%` (bare ↑ before the first chunk).
+    // The prefill rate stays in the hover tooltip, not on the chip.
     const pct = prefillPct(s)
-    if (rate > 0) return pct != null ? `↑ ${fmtRate(rate)} · ↑ ${pct}%` : `↑ ${fmtRate(rate)}`
     return pct != null ? `↑ ${pct}%` : '↑'
   }
   const tokS = Number(s.tok_s || 0)
