@@ -221,7 +221,7 @@ What actually matters is the status-endpoint contract. The monitor reads:
 |----------|-------------------------|------------------------|
 | `GET /status` | `queued`, `model` (fallback) | queue tail disappears; counts read 0 |
 | `GET /v1/status` | `concurrency.{serving, running, queued, preempted, requested}`, `loading`, `asleep`, `auto_load`, `model` | engine-wide numbers read 0/false; the per-slot rows still carry the display |
-| `GET /slots` | rows: `id`, `is_processing`, `state`, `tok_s`, `generated`, `max_tokens`, `prompt_tokens`, `prefill_done`, `ctx_used`, `n_ctx`, `reused`, `started` | a missing `state` falls back to busy/idle from `is_processing`; every number defaults to 0. No live prefill rate is published (`tok_s` is `0.0` and `prompt_ms` is `null` while prefilling), so `prefill_tok_s` is derived as `prefill_done / (now − started)` |
+| `GET /slots` | rows: `id`, `is_processing`, `state`, `tok_s`, `generated`, `max_tokens`, `prompt_tokens`, `prefill_done`, `ctx_used`, `n_ctx`, `reused`, `started` | a missing `state` falls back to busy/idle from `is_processing`; a missing / null number stays `null` (chip: bare arrow, tooltip: segment omitted) — distinct from an explicit `0`, which shows as `0 tok/s` / `0%`. No live prefill rate is published (`tok_s` is `0.0` and `prompt_ms` is `null` while prefilling), so `prefill_tok_s` is derived as `prefill_done / (now − started)` |
 | header `x-session-id` | understood by Basalt (documented session affinity → warm K/V) | a fork that doesn't know the header ignores it — harmless, no affinity |
 
 Degradation is layered and fail-open: full per-slot display → partial display

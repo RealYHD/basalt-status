@@ -185,8 +185,30 @@ class EngineStateTests(unittest.TestCase):
         slot = result["slots"][0]
         self.assertEqual(slot["state"], "idle")
         self.assertFalse(slot["busy"])
+        # Unknown is not 0: a field the server did not supply stays null,
+        # so the chip can tell "no number" from a measured 0.
+        for field in ("tok_s", "generated", "max_tokens", "prompt_tokens",
+                      "prefill_done", "ctx_used", "n_ctx", "reused"):
+            self.assertIsNone(slot[field], field)
+
+    def test_explicit_zero_is_preserved_not_null(self):
+        row = idle_slot(0, tok_s=0.0, generated=0, max_tokens=0, prompt_tokens=0,
+                        prefill_done=0, ctx_used=0, reused=0)
+        slot = self.api.engine_state(engine(slots=[row]))["slots"][0]
         self.assertEqual(slot["tok_s"], 0.0)
         self.assertEqual(slot["generated"], 0)
+        self.assertEqual(slot["prompt_tokens"], 0)
+        self.assertEqual(slot["prefill_done"], 0)
+
+    def test_null_numerics_stay_none(self):
+        row = busy_slot(0, tok_s=None, generated=None, prompt_tokens=None,
+                        prefill_done=None, reused=None)
+        slot = self.api.engine_state(engine(slots=[row]))["slots"][0]
+        self.assertIsNone(slot["tok_s"])
+        self.assertIsNone(slot["generated"])
+        self.assertIsNone(slot["prompt_tokens"])
+        self.assertIsNone(slot["prefill_done"])
+        self.assertIsNone(slot["reused"])
 
 
 class EngineStatePayloadTests(unittest.TestCase):

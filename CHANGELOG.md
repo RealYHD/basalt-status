@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Missing numbers are no longer shown as 0.** Per-slot fields the
+  server does not supply (`tok_s`, `prefill_done`, `prompt_tokens`, …)
+  now stay `null` end-to-end instead of defaulting to 0: the chip shows
+  a bare `↑` / `↓` and the tooltip omits the segment. An explicit `0`
+  from the server is still a measurement and shows as `↓ 0 tok/s` /
+  `↑ 0%` / `ctx 0%`.
+
 ## [0.5.0] - 2026-12-26
 
 ### Added
