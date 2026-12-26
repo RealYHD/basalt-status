@@ -2,7 +2,7 @@
  * Basalt Status — desktop half (statusbar chip).
  *
  * Persistent engine monitor: it shows the live rate of every Basalt slot
- * (e.g. `idle · ↑ 2.5k tok/s · 42% · ↓ 79 tok/s`, plus `· 1 queued` when
+ * (e.g. `idle · ↑ 2.5k tok/s · ↑ 42% · ↓ 79 tok/s`, plus `· 1 queued` when
  * requests wait) and the model, with per-slot detail in the tooltip.
  * Prefill progress is exact, not estimated: Basalt publishes both
  * `prefill_done` and the total `prompt_tokens` on `/slots`, so the
@@ -89,7 +89,7 @@ function slotChipText(s) {
   if (isPrefill(s)) {
     const rate = Number(s.prefill_tok_s || 0)
     const pct = prefillPct(s)
-    if (rate > 0) return pct != null ? `↑ ${fmtRate(rate)} · ${pct}%` : `↑ ${fmtRate(rate)}`
+    if (rate > 0) return pct != null ? `↑ ${fmtRate(rate)} · ↑ ${pct}%` : `↑ ${fmtRate(rate)}`
     return pct != null ? `↑ ${pct}%` : '↑'
   }
   const tokS = Number(s.tok_s || 0)
