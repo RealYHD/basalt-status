@@ -2,7 +2,7 @@
   "name": "basalt-status",
   "label": "Basalt Status",
   "description": "Per-slot engine monitor for the local Basalt engine, served to the desktop status chip.",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "api": "plugin_api.py",
   "tab": {
     "hidden": true
