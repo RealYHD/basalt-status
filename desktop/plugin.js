@@ -50,34 +50,35 @@ function isPrefill(s) {
   return s.state === 'prefill' || s.state === 'prefilling'
 }
 
-// Prefill progress as a whole percentage, clamped to 100 (a cached
-// prompt can complete in one jump). Null when there is nothing to
-// divide by or no chunk has landed yet — the caller shows a bare ↑.
+// Prefill progress as a whole percentage, clamped to 0–100 (a cached
+// prompt can complete in one jump). Null when the server supplied
+// neither number — the caller shows a bare ↑. An explicit 0 is a real
+// measurement and returns 0, not null.
 function prefillPct(s) {
-  const prompt = Number(s.prompt_tokens || 0)
-  const done = Number(s.prefill_done || 0)
-  if (!(prompt > 0) || !(done > 0)) return null
-  return Math.min(100, Math.round((done / prompt) * 100))
+  if (s.prompt_tokens == null || s.prefill_done == null) return null
+  const prompt = Number(s.prompt_tokens)
+  const done = Number(s.prefill_done)
+  if (!(prompt > 0)) return null
+  return Math.max(0, Math.min(100, Math.round((done / prompt) * 100)))
 }
 
 function slotLabel(s) {
   const id = s && s.id != null ? s.id : '?'
   let p = `slot ${id}: ${s.state || (s.busy ? 'busy' : 'idle')}`
-  const tokS = Number(s.tok_s || 0)
-  const prefillTokS = Number(s.prefill_tok_s || 0)
-  const maxTok = Number(s.max_tokens || 0)
-  const gen = Number(s.generated || 0)
-  const prompt = Number(s.prompt_tokens || 0)
-  const prefill = Number(s.prefill_done || 0)
-  if (prefillTokS > 0) p += ` · ↑ ${fmtRate(prefillTokS)}`
-  if (tokS > 0) p += ` · ↓ ${fmtRate(tokS)}`
-  if (maxTok > 0) p += ` · ${fmtNum(gen)}/${fmtNum(maxTok)} tok`
-  else if (prompt > 0 && gen === 0) {
+  // Null means the server did not supply the number: omit the segment.
+  // An explicit 0 is a measurement and shows as 0.
+  if (s.prefill_tok_s != null) p += ` · ↑ ${fmtRate(s.prefill_tok_s)}`
+  if (s.tok_s != null) p += ` · ↓ ${fmtRate(s.tok_s)}`
+  if (s.generated != null && s.max_tokens != null && s.max_tokens > 0) {
+    p += ` · ${fmtNum(s.generated)}/${fmtNum(s.max_tokens)} tok`
+  } else if (s.prompt_tokens != null && s.prefill_done != null && s.prompt_tokens > 0
+      && (s.generated == null || s.generated === 0)) {
     const pct = prefillPct(s)
-    p += ` · prefill ${fmtNum(prefill)}/${fmtNum(prompt)}${pct != null ? ` (${pct}%)` : ''}`
+    p += ` · prefill ${fmtNum(s.prefill_done)}/${fmtNum(s.prompt_tokens)}${pct != null ? ` (${pct}%)` : ''}`
   }
-  const nCtx = Number(s.n_ctx || 0)
-  if (nCtx > 0) p += ` · ctx ${Math.round((Number(s.ctx_used || 0) / nCtx) * 100)}%`
+  if (s.ctx_used != null && s.n_ctx != null && s.n_ctx > 0) {
+    p += ` · ctx ${Math.round((s.ctx_used / s.n_ctx) * 100)}%`
+  }
   return p
 }
 
@@ -94,8 +95,8 @@ function slotChipText(s) {
     const pct = prefillPct(s)
     return pct != null ? `↑ ${pct}%` : '↑'
   }
-  const tokS = Number(s.tok_s || 0)
-  if (s.busy && tokS > 0) return `↓ ${fmtRate(tokS)}`
+  const tokS = s.tok_s
+  if (s.busy && tokS != null) return `↓ ${fmtRate(tokS)}`
   if (s.busy) return '↓'
   return s.state || 'idle'
 }
