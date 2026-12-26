@@ -1,6 +1,7 @@
 {
   "name": "hermes-basalt-status-release-tools",
   "private": true,
+  "license": "MIT",
   "description": "Release tooling only (semantic-release). The plugin itself is Python + ESM; this file exists solely to pin release dependencies.",
   "devDependencies": {
     "semantic-release": "25.0.9",

@@ -15,6 +15,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Chip shows live rates, not state words.** Decoding slots show their
+  `tok_s` behind a down-arrow (`↓ 79 tok/s`, or a bare `↓` before the first
+  token); prefilling slots show a derived prefill rate
+  behind an up-arrow (`↑ 2.5k tok/s`, or a bare `↑` before the first
+  2048-token chunk lands). Basalt publishes no live prefill rate on
+  `/slots` (`tok_s` stays `0.0`, `prompt_ms`/`ttft_s`/`reused` stay
+  `null` until decoding starts), so `prefill_tok_s` is derived as
+  `prefill_done / (now − started)` — verified live at 2,695–2,860 tok/s
+  against the server's final `prompt_per_second` of 3,004. Idle slots
+  still read `idle`; the tooltip carries the full state word.
+- **Prefill progress percentage.** Prefilling slots show `↑ 42%` on the
+  chip (bare `↑` before the first chunk); the prefill rate itself
+  (`↑ 2.5k tok/s`) stays in the hover tooltip alongside
+  `prefill 16.4k/37.7k (44%)`. It is exact, not estimated: `/slots`
+  already publishes both `prefill_done`
+  and the total `prompt_tokens`, so the percentage is their ratio —
+  no Hermes SDK body counting needed (the `llm_request` middleware sees
+  raw `api_kwargs`, but only as un-tokenized text, and the chip is
+  deliberately session-blind). Clamped to 100; cached prompts snap
+  straight there.
 - **Repository renamed to `hermes-basalt-status`** (GitHub redirects the old
   URL, so existing clone URLs and release links keep working). The plugin ID,
   display label, install directory, REST namespace and config key are
