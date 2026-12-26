@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-26
+
 ### Changed
 
 - **Missing numbers are no longer shown as 0.** Per-slot fields the
@@ -218,7 +220,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queue numbers are server-wide (documented heuristic); per-request
   attribution is planned for a later release.
 
-[Unreleased]: https://github.com/RealYHD/hermes-basalt-status/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/RealYHD/hermes-basalt-status/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/RealYHD/hermes-basalt-status/releases/tag/v0.6.0
 [0.5.0]: https://github.com/RealYHD/hermes-basalt-status/releases/tag/v0.5.0
 [0.4.3]: https://github.com/RealYHD/basalt-status/releases/tag/v0.4.3
 [0.4.2]: https://github.com/RealYHD/basalt-status/releases/tag/v0.4.2
