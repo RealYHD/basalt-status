@@ -2,8 +2,11 @@
  * Basalt Status — desktop half (statusbar chip).
  *
  * Persistent engine monitor: it shows the live rate of every Basalt slot
- * (e.g. `idle · ↑ 2.5k tok/s · ↓ 79 tok/s`, plus `· 1 queued` when requests
- * wait) and the model, with per-slot detail in the tooltip. Decode rates
+ * (e.g. `idle · ↑ 2.5k tok/s · 42% · ↓ 79 tok/s`, plus `· 1 queued` when
+ * requests wait) and the model, with per-slot detail in the tooltip.
+ * Prefill progress is exact, not estimated: Basalt publishes both
+ * `prefill_done` and the total `prompt_tokens` on `/slots`, so the
+ * percentage is their ratio. Decode rates
  * come straight from the engine's `tok_s`; prefill rates are derived by
  * the backend from `prefill_done` over the request's `started` (the
  * engine publishes no live prefill rate), and a bare `↑` / `↓` marks a
@@ -46,6 +49,16 @@ function isPrefill(s) {
   return s.state === 'prefill' || s.state === 'prefilling'
 }
 
+// Prefill progress as a whole percentage, clamped to 100 (a cached
+// prompt can complete in one jump). Null when there is nothing to
+// divide by or no chunk has landed yet — the caller shows a bare ↑.
+function prefillPct(s) {
+  const prompt = Number(s.prompt_tokens || 0)
+  const done = Number(s.prefill_done || 0)
+  if (!(prompt > 0) || !(done > 0)) return null
+  return Math.min(100, Math.round((done / prompt) * 100))
+}
+
 function slotLabel(s) {
   const id = s && s.id != null ? s.id : '?'
   let p = `slot ${id}: ${s.state || (s.busy ? 'busy' : 'idle')}`
@@ -58,7 +71,10 @@ function slotLabel(s) {
   if (prefillTokS > 0) p += ` · ↑ ${fmtRate(prefillTokS)}`
   if (tokS > 0) p += ` · ↓ ${fmtRate(tokS)}`
   if (maxTok > 0) p += ` · ${fmtNum(gen)}/${fmtNum(maxTok)} tok`
-  else if (prompt > 0 && gen === 0) p += ` · prefill ${fmtNum(prefill)}/${fmtNum(prompt)}`
+  else if (prompt > 0 && gen === 0) {
+    const pct = prefillPct(s)
+    p += ` · prefill ${fmtNum(prefill)}/${fmtNum(prompt)}${pct != null ? ` (${pct}%)` : ''}`
+  }
   const nCtx = Number(s.n_ctx || 0)
   if (nCtx > 0) p += ` · ctx ${Math.round((Number(s.ctx_used || 0) / nCtx) * 100)}%`
   return p
@@ -66,13 +82,15 @@ function slotLabel(s) {
 
 // Chip segment for one slot: the live rate, not the state word. The
 // arrow says which direction tokens are moving: ↑ prefill (prompt in,
-// derived tok/s, or a bare ↑ before the first 2048-token chunk lands),
-// ↓ decoding (the engine's tok_s, or a bare ↓ before the first token).
-// Idle stays idle.
+// derived tok/s plus progress as prefill_done / prompt_tokens, or a
+// bare ↑ before the first 2048-token chunk lands), ↓ decoding (the
+// engine's tok_s, or a bare ↓ before the first token). Idle stays idle.
 function slotChipText(s) {
   if (isPrefill(s)) {
     const rate = Number(s.prefill_tok_s || 0)
-    return rate > 0 ? `↑ ${fmtRate(rate)}` : '↑'
+    const pct = prefillPct(s)
+    if (rate > 0) return pct != null ? `↑ ${fmtRate(rate)} · ${pct}%` : `↑ ${fmtRate(rate)}`
+    return pct != null ? `↑ ${pct}%` : '↑'
   }
   const tokS = Number(s.tok_s || 0)
   if (s.busy && tokS > 0) return `↓ ${fmtRate(tokS)}`

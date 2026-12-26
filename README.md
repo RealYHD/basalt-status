@@ -12,7 +12,7 @@
 
 A Hermes desktop plugin that keeps a **persistent** statusbar monitor of your
 local [Basalt](https://basaltllm.com) inference engine: it shows the **live
-rate of every slot** — `idle · ↑ 2.5k tok/s · ↓ 79 tok/s`, plus `· 1 queued` when
+rate of every slot** — `idle · ↑ 2.5k tok/s · 42% · ↓ 79 tok/s`, plus `· 1 queued` when
 requests wait — with the model and per-slot detail in the tooltip. Decoding
 rates are the engine's own `tok_s`; prefill rates are derived from
 `prefill_done` over the request's `started` (the engine publishes no live
@@ -34,7 +34,7 @@ exactly as before.
 | Engine condition | Chip |
 |------------------|------|
 | Every slot idle | `idle · idle · idle` |
-| A slot is working | `idle · ↑ 2.5k tok/s · idle`, `idle · ↓ 79 tok/s · idle`, … |
+| A slot is working | `idle · ↑ 2.5k tok/s · 42% · idle`, `idle · ↓ 79 tok/s · idle`, … |
 | Requests waiting for a slot | `… · 1 queued` |
 | Model loading (sleep / auto-load) | `waking model` (toggle: `show_waking`) |
 | Engine cannot be read | `basalt unreachable` |
@@ -53,7 +53,7 @@ Two halves ship in one repository and are linked by the plugin id `basalt-status
  Basalt-bound calls (session affinity → warm K/V)    │ poll ~1 s, always
                                                      ▼
  dashboard backend (plugin_api.py)  ◄── REST ── statusbar chip (persistent)
-   GET /api/plugins/basalt-status/state               "idle · ↑ 2.5k tok/s · ↓ 79 tok/s · 1 queued"
+   GET /api/plugins/basalt-status/state               "idle · ↑ 2.5k tok/s · 42% · ↓ 79 tok/s · 1 queued"
    GET /api/plugins/basalt-status/engine                      │ hover
             │                                                 ▼
             ▼                                        per-slot tooltip detail
