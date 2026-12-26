@@ -86,6 +86,27 @@ def _num(value: Any, default: float = 0.0) -> float:
         return default
 
 
+def _num_or_none(value: Any) -> float | None:
+    """A number as-is, or ``None`` when the server did not supply one.
+
+    Per-slot fields keep this distinction: a missing / null / non-numeric
+    value is *unknown*, not 0. The chip renders unknown as a bare arrow
+    and a supplied 0 as ``0 tok/s`` / ``0%`` — collapsing both to 0
+    would invent a measurement the engine never made.
+    """
+    if value is None:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _int_or_none(value: Any) -> int | None:
+    num = _num_or_none(value)
+    return int(num) if num is not None else None
+
+
 def resolve_base_url() -> str:
     url = str(_config().get("base_url") or DEFAULT_BASE_URL).strip().rstrip("/")
     if url.endswith("/v1"):
@@ -214,15 +235,15 @@ def engine_state(engine: dict, *, show_waking: bool = True, now: float | None = 
                 "id": row.get("id") if isinstance(row.get("id"), int) else None,
                 "state": state,
                 "busy": busy,
-                "tok_s": round(_num(row.get("tok_s")), 1),
+                "tok_s": round(tok_s, 1) if (tok_s := _num_or_none(row.get("tok_s"))) is not None else None,
                 "prefill_tok_s": round(prefill_rate, 1) if prefill_rate is not None else None,
-                "generated": int(_num(row.get("generated"))),
-                "max_tokens": int(_num(row.get("max_tokens"))),
-                "prompt_tokens": int(_num(row.get("prompt_tokens"))),
-                "prefill_done": int(_num(row.get("prefill_done"))),
-                "ctx_used": int(_num(row.get("ctx_used"))),
-                "n_ctx": int(_num(row.get("n_ctx"))),
-                "reused": int(_num(row.get("reused"))),
+                "generated": _int_or_none(row.get("generated")),
+                "max_tokens": _int_or_none(row.get("max_tokens")),
+                "prompt_tokens": _int_or_none(row.get("prompt_tokens")),
+                "prefill_done": _int_or_none(row.get("prefill_done")),
+                "ctx_used": _int_or_none(row.get("ctx_used")),
+                "n_ctx": _int_or_none(row.get("n_ctx")),
+                "reused": _int_or_none(row.get("reused")),
             }
         )
 
