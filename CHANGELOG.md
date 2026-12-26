@@ -25,9 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `prefill_done / (now − started)` — verified live at 2,695–2,860 tok/s
   against the server's final `prompt_per_second` of 3,004. Idle slots
   still read `idle`; the tooltip carries the full state word.
-- **Prefill progress percentage.** Prefilling slots now also show
-  `· ↑ 42%` after the rate (tooltip: `prefill 16.4k/37.7k (44%)`). It is
-  exact, not estimated: `/slots` already publishes both `prefill_done`
+- **Prefill progress percentage.** Prefilling slots show `↑ 42%` on the
+  chip (bare `↑` before the first chunk); the prefill rate itself
+  (`↑ 2.5k tok/s`) stays in the hover tooltip alongside
+  `prefill 16.4k/37.7k (44%)`. It is exact, not estimated: `/slots`
+  already publishes both `prefill_done`
   and the total `prompt_tokens`, so the percentage is their ratio —
   no Hermes SDK body counting needed (the `llm_request` middleware sees
   raw `api_kwargs`, but only as un-tokenized text, and the chip is
